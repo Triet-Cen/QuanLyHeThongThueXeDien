@@ -1,0 +1,478 @@
+/* Toàn bộ CSS chỉ áp dụng trong trang Pickup */
+.pickup-page {
+    margin: 0;
+    color: #111827;
+    background: #f3f4f6;
+    font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+}
+
+.pickup-page * {
+    box-sizing: border-box;
+}
+
+.pickup-page button,
+.pickup-page input {
+    font: inherit;
+}
+
+.pickup-page button:focus-visible,
+.pickup-page a:focus-visible,
+.pickup-page input:focus-visible {
+    outline: 3px solid #93c5fd;
+    outline-offset: 3px;
+}
+
+/* Sidebar */
+.pickup-page .pickup-sidebar {
+    position: fixed;
+    inset: 0 auto 0 0;
+    z-index: 40;
+    width: 260px;
+    padding: 24px 16px;
+    color: #fff;
+    background: #111827;
+}
+
+.pickup-page .sidebar-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 10px 28px;
+    font-size: 20px;
+}
+
+.pickup-page .pickup-sidebar nav {
+    display: grid;
+    gap: 8px;
+}
+
+.pickup-page .pickup-sidebar nav a {
+    padding: 13px 14px;
+    border-radius: 7px;
+    color: #d1d5db;
+    text-decoration: none;
+}
+
+.pickup-page .pickup-sidebar nav a:hover {
+    background: #1f2937;
+}
+
+.pickup-page .pickup-sidebar nav a.active {
+    color: #fff;
+    background: #2563eb;
+}
+
+.pickup-page .pickup-shell {
+    margin-left: 260px;
+}
+
+/* Thanh tài khoản */
+.pickup-page .pickup-topbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 64px;
+    padding: 12px 24px;
+    gap: 16px;
+    border-bottom: 1px solid #e5e7eb;
+    background: #fff;
+}
+
+.pickup-page .topbar-left,
+.pickup-page .topbar-account {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.pickup-page .topbar-account span {
+    color: #6b7280;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+}
+
+.pickup-page .topbar-account form {
+    margin: 0;
+    flex-shrink: 0;
+}
+
+.pickup-page .sidebar-toggle,
+.pickup-page .sidebar-close {
+    display: none;
+    border: 0;
+    background: transparent;
+    font-size: 24px;
+    cursor: pointer;
+}
+
+.pickup-page .sidebar-close {
+    color: #fff;
+}
+
+/* Nội dung và bộ lọc */
+.pickup-page .pickup-content {
+    max-width: 1600px;
+    margin: 0 auto;
+    padding: 28px;
+}
+
+.pickup-page h1 {
+    margin: 0 0 8px;
+    font-size: 28px;
+}
+
+.pickup-page .subtitle {
+    margin: 0 0 24px;
+    color: #6b7280;
+}
+
+.pickup-page .card {
+    min-width: 0;
+    border: 1px solid #e5e7eb;
+    border-radius: 8px;
+    background: #fff;
+    box-shadow: 0 2px 6px rgb(0 0 0 / 4%);
+}
+
+.pickup-page .pickup-toolbar {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 190px auto;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 20px;
+    padding: 18px;
+}
+
+.pickup-page .pickup-toolbar input {
+    width: 100%;
+    min-width: 0;
+    min-height: 43px;
+    padding: 10px 12px;
+    border: 1px solid #d1d5db;
+    border-radius: 7px;
+    background: #fff;
+}
+
+/* Nút */
+.pickup-page .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 36px;
+    padding: 8px 12px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.pickup-page .btn-primary {
+    color: #fff;
+    background: #2563eb;
+}
+
+.pickup-page .btn-primary:hover {
+    background: #1d4ed8;
+}
+
+.pickup-page .btn-danger {
+    color: #fff;
+    background: #dc2626;
+}
+
+.pickup-page .btn-danger:hover {
+    background: #b91c1c;
+}
+
+.pickup-page .btn-light {
+    color: #374151;
+    border-color: #d1d5db;
+    background: #fff;
+}
+
+.pickup-page .btn-light:hover {
+    background: #f3f4f6;
+}
+
+.pickup-page .btn:disabled {
+    opacity: .6;
+    cursor: wait;
+}
+
+/* Hai cột */
+.pickup-page .pickup-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(340px, .8fr);
+    align-items: start;
+    gap: 20px;
+}
+
+.pickup-page .card-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 18px;
+    border-bottom: 1px solid #e5e7eb;
+}
+
+.pickup-page .card-header h2 {
+    margin: 0;
+    font-size: 17px;
+}
+
+.pickup-page .badge {
+    display: inline-block;
+    padding: 5px 9px;
+    border-radius: 5px;
+    color: #4b5563;
+    background: #e5e7eb;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.pickup-page .badge.booked {
+    color: #1d4ed8;
+    background: #dbeafe;
+}
+
+.pickup-page .badge.rented {
+    color: #c2410c;
+    background: #ffedd5;
+}
+
+.pickup-page .badge.no_show {
+    color: #4b5563;
+    background: #e5e7eb;
+}
+
+/* Bảng: chỉ cuộn trong vùng bảng */
+.pickup-page .table-scroll {
+    overflow-x: auto;
+}
+
+.pickup-page .pickup-table {
+    width: 100%;
+    min-width: 690px;
+    border-collapse: collapse;
+    table-layout: fixed;
+    font-size: 13px;
+}
+
+.pickup-page .pickup-table th,
+.pickup-page .pickup-table td {
+    padding: 12px 8px;
+    border-bottom: 1px solid #e5e7eb;
+    text-align: left;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+}
+
+.pickup-page .pickup-table th {
+    color: #6b7280;
+    background: #f9fafb;
+    font-size: 12px;
+}
+
+.pickup-page .pickup-table small {
+    display: block;
+    margin-top: 5px;
+    color: #6b7280;
+}
+
+.pickup-page .row-actions {
+    display: grid;
+    gap: 6px;
+}
+
+.pickup-page .row-actions .btn {
+    padding: 7px 5px;
+    font-size: 11px;
+}
+
+/* Chi tiết */
+.pickup-page .pickup-detail {
+    position: sticky;
+    top: 88px;
+}
+
+.pickup-page .detail-body {
+    padding: 18px;
+}
+
+.pickup-page .detail-body h3 {
+    margin: 0 0 12px;
+    font-size: 15px;
+}
+
+.pickup-page .detail-fields {
+    display: grid;
+    gap: 8px;
+    margin: 0 0 24px;
+}
+
+.pickup-page .detail-fields > div {
+    display: grid;
+    grid-template-columns: 128px minmax(0, 1fr);
+    gap: 8px;
+    padding: 10px;
+    border-radius: 5px;
+    background: #f9fafb;
+    font-size: 13px;
+}
+
+.pickup-page .detail-fields dt {
+    color: #6b7280;
+}
+
+.pickup-page .detail-fields dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.pickup-page .detail-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.pickup-page .empty-state {
+    padding: 28px 18px;
+    color: #6b7280;
+    text-align: center;
+}
+
+/* Thông báo */
+.pickup-page .notice {
+    margin-bottom: 18px;
+    padding: 13px 16px;
+    border: 1px solid;
+    border-radius: 7px;
+}
+
+.pickup-page .notice-success {
+    color: #166534;
+    border-color: #bbf7d0;
+    background: #f0fdf4;
+}
+
+.pickup-page .notice-error {
+    color: #991b1b;
+    border-color: #fecaca;
+    background: #fef2f2;
+}
+
+/* Modal */
+.pickup-page .pickup-modal {
+    width: min(440px, calc(100% - 32px));
+    max-height: calc(100vh - 32px);
+    padding: 24px;
+    overflow-y: auto;
+    border: 0;
+    border-radius: 8px;
+    color: #111827;
+    background: #fff;
+    box-shadow: 0 20px 60px rgb(0 0 0 / 20%);
+}
+
+.pickup-page .pickup-modal::backdrop {
+    background: rgb(17 24 39 / 58%);
+}
+
+.pickup-page .modal-heading {
+    display: flex;
+    align-items: start;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.pickup-page .modal-heading h2 {
+    margin: 0;
+    font-size: 20px;
+}
+
+.pickup-page .modal-close {
+    padding: 0;
+    border: 0;
+    color: #6b7280;
+    background: transparent;
+    font-size: 26px;
+    cursor: pointer;
+}
+
+.pickup-page .pickup-modal p {
+    color: #6b7280;
+    line-height: 1.6;
+}
+
+.pickup-page .modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 24px;
+}
+
+/* Tablet */
+@media (max-width: 900px) {
+    .pickup-page .pickup-sidebar {
+        transform: translateX(-100%);
+        transition: transform .2s ease;
+    }
+
+    .pickup-page.sidebar-open .pickup-sidebar {
+        transform: translateX(0);
+    }
+
+    .pickup-page .pickup-shell {
+        margin-left: 0;
+    }
+
+    .pickup-page .sidebar-toggle,
+    .pickup-page .sidebar-close {
+        display: inline-block;
+    }
+
+    .pickup-page .pickup-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .pickup-page .pickup-detail {
+        position: static;
+    }
+}
+
+/* Điện thoại */
+@media (max-width: 640px) {
+    .pickup-page .pickup-content {
+        padding: 18px 12px;
+    }
+
+    .pickup-page .pickup-topbar {
+        padding: 12px;
+    }
+
+    .pickup-page .topbar-account {
+        flex-wrap: wrap;
+        justify-content: flex-end;
+    }
+
+    .pickup-page .topbar-account span {
+        max-width: 140px;
+        font-size: 12px;
+    }
+
+    .pickup-page .pickup-toolbar,
+    .pickup-page .detail-fields > div {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .pickup-page h1 {
+        font-size: 24px;
+    }
+}

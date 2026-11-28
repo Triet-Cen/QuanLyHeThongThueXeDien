@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="vi"
+      xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{staff/fragment/layout ::
+          layout('Giao xe', 'pickup', ~{::#staff-pickup})}">
+<body>
+
+<section id="staff-pickup" class="pickup-page">
+
+    <div class="pickup-content">
+        <h1>Pickup Management</h1>
+
+        <p class="subtitle">
+            Handle customers arriving at the station to receive booked vehicles.
+        </p>
+
+        <!-- Thông báo thành công -->
+        <div class="notice notice-success"
+             role="status"
+             th:if="${successMessage}"
+             th:text="${successMessage}">
+        </div>
+
+        <!-- Thông báo lỗi -->
+        <div class="notice notice-error"
+             role="alert"
+             th:if="${errorMessage}"
+             th:text="${errorMessage}">
+        </div>
+
+        <!-- Bộ lọc danh sách -->
+        <form class="card pickup-toolbar"
+              method="get"
+              th:action="@{/staff/pickup}">
+
+            <input type="search"
+                   name="query"
+                   th:value="${query}"
+                   placeholder="Rental ID, phone number or customer name"
+                   aria-label="Search rentals">
+
+            <input type="date"
+                   name="pickupDate"
+                   th:value="${pickupDate != null
+                       ? #temporals.format(pickupDate, 'yyyy-MM-dd') : ''}"
+                   aria-label="Pickup date">
+
+            <button type="submit" class="btn btn-primary">
+                Search
+            </button>
+        </form>
+
+        <!-- Danh sách bên trái và chi tiết bên phải -->
+        <div class="pickup-grid">
+
+            <!-- Danh sách đơn chờ nhận xe -->
+            <section class="card">
+                <header class="card-header">
+                    <h2>Rentals Waiting For Pickup</h2>
+                    <span class="badge booked">BOOKED</span>
+                </header>
+
+                <div class="table-scroll">
+                    <table class="pickup-table">
+                        <thead>
+                        <tr>
+                            <th scope="col">Rental ID</th>
+                            <th scope="col">Customer</th>
+                            <th scope="col">Phone</th>
+                            <th scope="col">Vehicle</th>
+                            <th scope="col">Pickup Date</th>
+                            <th scope="col">Status</th>
+                            <th scope="col">Actions</th>
+                        </tr>
+                        </thead>
+
+                        <tbody>
+                        <tr th:if="${#lists.isEmpty(rentals)}">
+                            <td colspan="7" class="empty-state">
+                                No BOOKED rentals match the current filters.
+                            </td>
+                        </tr>
+
+                        <tr th:each="r : ${rentals}">
+                            <td th:text="${r.rentalId}"></td>
+
+                            <td th:text="${r.customerName}"></td>
+
+                            <td th:text="${#strings.isEmpty(r.phone)
+                                ? '-' : r.phone}">
+                            </td>
+
+                            <td>
+                                <strong th:text="${r.vehicleModel}"></strong>
+                                <small th:text="${r.licensePlate}"></small>
+                            </td>
+
+                            <td th:text="${#temporals.format(
+                                r.startAt, 'dd/MM/yyyy HH:mm')}">
+                            </td>
+
+                            <td>
+                                <span class="badge booked"
+                                      th:text="${r.status}">
+                                </span>
+                            </td>
+
+                            <td>
+                                <div class="row-actions">
+                                    <a class="btn btn-light"
+                                       th:href="@{/staff/pickup(
+                                           rentalId=${r.rentalId},
+                                           query=${query},
+                                           pickupDate=${pickupDate}
+                                       )}">
+                                        View Detail
+                                    </a>
+
+                                    <button type="button"
+                                            class="btn btn-primary"
+                                            data-pickup-action="confirm"
+                                            th:attr="data-rental-id=${r.rentalId}">
+                                        Confirm
+                                    </button>
+
+                                    <button type="button"
+                                            class="btn btn-danger"
+                                            data-pickup-action="no-show"
+                                            th:attr="data-rental-id=${r.rentalId}">
+                                        No Show
+                                    </button>
+                                </div>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- Chi tiết đơn đang chọn -->
+            <section class="card pickup-detail">
+                <header class="card-header">
+                    <h2>Pickup Detail</h2>
+
+                    <span class="badge"
+                          th:if="${selectedRental != null}"
+                          th:classappend="${#strings.toLowerCase(
+                              selectedRental.status)}"
+                          th:text="${selectedRental.status}">
+                    </span>
+                </header>
+
+                <p class="empty-state" th:if="${selectedRental == null}">
+                    Select a rental to view pickup details.
+                </p>
+
+                <div class="detail-body"
+                     th:if="${selectedRental != null}"
+                     th:with="r=${selectedRental}">
+
+                    <h3>Customer Information</h3>
+
+                    <dl class="detail-fields">
+                        <div>
+                            <dt>Full Name</dt>
+                            <dd th:text="${r.customerName}"></dd>
+                        </div>
+
+                        <div>
+                            <dt>Email</dt>
+                            <dd th:text="${r.email}"></dd>
+                        </div>
+
+                        <div>
+                            <dt>Phone</dt>
+                            <dd th:text="${#strings.isEmpty(r.phone)
+                                ? 'Not updated' : r.phone}">
+                            </dd>
+                        </div>
+                    </dl>
+
+                    <h3>Rental Information</h3>
+
+                    <dl class="detail-fields">
+                        <div>
+                            <dt>Rental ID</dt>
+                            <dd th:text="${r.rentalId}"></dd>
+                        </div>
+
+                        <div>
+                            <dt>Rental Period</dt>
+
+                            <dd>
+                                <span th:text="${#temporals.format(
+                                    r.startAt, 'dd/MM/yyyy HH:mm')}">
+                                </span>
+
+                                <br>
+
+                                <span>&rarr; </span>
+
+                                <span th:text="${#temporals.format(
+                                    r.endAt, 'dd/MM/yyyy HH:mm')}">
+                                </span>
+                            </dd>
+                        </div>
+
+                        <div>
+                            <dt>Pickup Station</dt>
+                            <dd th:text="${r.stationName}"></dd>
+                        </div>
+                    </dl>
+
+                    <h3>Vehicle Information</h3>
+
+                    <dl class="detail-fields">
+                        <div>
+                            <dt>Model</dt>
+                            <dd th:text="${r.vehicleModel}"></dd>
+                        </div>
+
+                        <div>
+                            <dt>License Plate</dt>
+                            <dd th:text="${r.licensePlate}"></dd>
+                        </div>
+
+                        <div>
+                            <dt>Battery Level</dt>
+                            <dd th:text="|${r.batteryLevel}%|"></dd>
+                        </div>
+
+                        <div>
+                            <dt>Status</dt>
+                            <dd th:text="${r.vehicleStatus}"></dd>
+                        </div>
+                    </dl>
+
+                    <!-- Chỉ hiện thao tác nếu đơn còn BOOKED -->
+                    <div class="detail-actions" th:if="${r.booked}">
+                        <button type="button"
+                                class="btn btn-primary"
+                                data-pickup-action="confirm"
+                                th:attr="data-rental-id=${r.rentalId}">
+                            Confirm Pickup
+                        </button>
+
+                        <button type="button"
+                                class="btn btn-danger"
+                                data-pickup-action="no-show"
+                                th:attr="data-rental-id=${r.rentalId}">
+                            Mark No Show
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+        </div>
+    </div>
+
+    <!-- Modal xác nhận dùng chung -->
+    <dialog id="pickup-modal"
+            class="pickup-modal"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="modal-title"
+            aria-describedby="modal-description">
+
+        <div class="modal-heading">
+            <h2 id="modal-title"></h2>
+
+            <button type="button"
+                    class="modal-close"
+                    data-close-modal
+                    aria-label="Close">
+                &times;
+            </button>
+        </div>
+
+        <p id="modal-description"></p>
+
+        <p>
+            Rental ID:
+            <strong id="modal-rental-label"></strong>
+        </p>
+
+        <form id="pickup-form"
+              method="post"
+              th:action="@{/staff/pickup}">
+
+            <input type="hidden"
+                   name="pickupAction"
+                   id="modal-action">
+
+            <input type="hidden"
+                   name="rentalId"
+                   id="modal-rental-id">
+
+            <!-- Giữ bộ lọc sau khi xử lý -->
+            <input type="hidden"
+                   name="query"
+                   th:value="${query}">
+
+            <input type="hidden"
+                   name="pickupDate"
+                   th:value="${pickupDate != null
+                       ? #temporals.format(pickupDate, 'yyyy-MM-dd') : ''}">
+
+            <div class="modal-actions">
+                <button type="button"
+                        class="btn btn-light"
+                        id="modal-cancel"
+                        data-close-modal>
+                    Cancel
+                </button>
+
+                <button type="submit"
+                        class="btn btn-primary"
+                        id="modal-submit">
+                    Confirm Pickup
+                </button>
+            </div>
+        </form>
+    </dialog>
+
+</section>
+
+</body>
+</html>

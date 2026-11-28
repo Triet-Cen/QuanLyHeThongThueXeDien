@@ -70,6 +70,15 @@ public class AuthController {
         if(isAdmin==true){
             return "redirect:/admin";
         }
+
+        boolean isStaff = authentication.getAuthorities().stream()
+                .anyMatch(authority ->
+                        "ROLE_STAFF".equals(authority.getAuthority()));
+
+        if (isStaff) {
+            return "redirect:/staff/pickup";
+        }
+
         if (authentication.getAuthorities().stream().anyMatch(a -> "ROLE_CUSTOMER".equals(a.getAuthority()))
                 && BookingSession.getSelection(session) != null) {
             return "redirect:/bookings/confirm";

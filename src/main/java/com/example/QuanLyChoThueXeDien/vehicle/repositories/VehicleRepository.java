@@ -85,4 +85,17 @@ public interface VehicleRepository extends JpaRepository< Vehicle, Integer> {
             @Param("now") LocalDateTime now
     );
 
+    // Kiểm tra xe còn hồ sơ bảo trì chưa hoàn tất.
+    @Query(value = """
+        select MaBaoTri
+        from bao_tri_xe
+        where MaXe = :vehicleId
+          and NgayHoanTat is null
+        order by MaBaoTri
+        for update
+        """, nativeQuery = true)
+    List<Integer> findOpenMaintenanceIdsForPickup(
+            @Param("vehicleId") Integer vehicleId
+    );
+
  }

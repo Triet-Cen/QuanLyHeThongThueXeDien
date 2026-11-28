@@ -53,4 +53,68 @@ public interface RentalRepository extends JpaRepository<Rental, Integer> {
     @EntityGraph(attributePaths = {"vehicle", "vehicle.vehicleModel", "pickupStation"})
     @Query("select r from Rental r where r.customer.CustomerId = :customerId order by r.rentalId desc")
     List<Rental> findForCustomer(@Param("customerId") Integer customerId);
+
+    @EntityGraph(attributePaths = {
+            "customer",
+            "customer.account",
+            "vehicle",
+            "vehicle.vehicleModel",
+            "pickupStation"
+    })
+    @Query("""
+        select r from Rental r
+        where upper(r.status) = 'BOOKED'
+          and (
+              :keyword = ''
+              or r.rentalId = :searchedId
+              or locate(lower(:keyword), lower(r.customer.fullName)) > 0
+              or locate(lower(:keyword), lower(r.customer.account.email)) > 0
+              or locate(:keyword, r.customer.phone) > 0
+          )
+          and (:fromAt is null or r.startAt >= :fromAt)
+          and (:toAt is null or r.startAt < :toAt)
+        order by r.startAt asc, r.createdAt asc, r.rentalId asc
+        """)
+    List<Rental> searchPickup(
+            @Param("keyword") String keyword,
+            @Param("searchedId") Integer searchedId,
+            @Param("fromAt") LocalDateTime fromAt,
+            @Param("toAt") LocalDateTime toAt
+    );
+
+    @EntityGraph(attributePaths = {
+            "customer",
+            "customer.account",
+            "vehicle",
+            "vehicle.vehicleModel",
+            "pickupStation"
+    })
+    @Query("select r from Rental r where r.rentalId = :id")
+    Optional<Rental> findPickupDetail(@Param("id") Integer id);
+
+    // Đọc trạng thái mới nhất của những đơn khác đang giữ cùng xe.
+    @Query(value = """
+        select upper(TrangThaiDon)
+        from don_thue_xe
+        where MaXe = :vehicleId
+          and MaDonThue <> :rentalId
+          and upper(TrangThaiDon) in ('BOOKED', 'RENTED')
+        order by MaDonThue
+        for update
+        """, nativeQuery = true)
+    List<String> findOtherPickupStatuses(
+            @Param("vehicleId") Integer vehicleId,
+            @Param("rentalId") Integer rentalId
+    );
+
+    // Kiểm tra đơn đã có biên bản giao xe chưa.
+    @Query(value = """
+        select MaBBGiao
+        from bien_ban_giao_xe
+        where MaDonThue = :rentalId
+        for update
+        """, nativeQuery = true)
+    List<Integer> findPickupHandoverIds(
+            @Param("rentalId") Integer rentalId
+    );
 }

@@ -1,0 +1,372 @@
+package com.example.QuanLyChoThueXeDien.rental.services;
+
+import com.example.QuanLyChoThueXeDien.auth.entities.Account;
+import com.example.QuanLyChoThueXeDien.auth.repositories.AccountRepository;
+import com.example.QuanLyChoThueXeDien.license.entities.DrivingLicense;
+import com.example.QuanLyChoThueXeDien.license.repositories.DrivingLicenseRepository;
+import com.example.QuanLyChoThueXeDien.payment.repositories.PaymentRepository;
+import com.example.QuanLyChoThueXeDien.rental.dtos.PickupRentalDTO;
+import com.example.QuanLyChoThueXeDien.rental.entities.BookingNotification;
+import com.example.QuanLyChoThueXeDien.rental.entities.Rental;
+import com.example.QuanLyChoThueXeDien.rental.entities.RentalHistory;
+import com.example.QuanLyChoThueXeDien.rental.repositories.RentalRepository;
+import com.example.QuanLyChoThueXeDien.vehicle.entities.Vehicle;
+import com.example.QuanLyChoThueXeDien.vehicle.repositories.VehicleRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Objects;
+
+@Service
+@RequiredArgsConstructor
+public class StaffPickupService {
+
+    private final RentalRepository rentals;
+    private final VehicleRepository vehicles;
+    private final AccountRepository accounts;
+    private final DrivingLicenseRepository licenses;
+    private final PaymentRepository payments;
+    private final RentalClock clock;
+    private final EntityManager em;
+
+    // danh sách đơn và lọc đơn
+
+    @Transactional(readOnly = true)
+    public List<PickupRentalDTO> search(
+            String staffEmail,
+            String query,
+            LocalDate pickupDate
+    ) {
+        requireStaff(staffEmail);
+
+        String keyword = query == null ? "" : query.strip();
+        Integer searchedId = parseSearchId(keyword);
+
+        LocalDateTime fromAt = null;
+        LocalDateTime toAt = null;
+
+        if (pickupDate != null) {
+            if (pickupDate.getYear() < 1000
+                    || pickupDate.getYear() >= 9999) {
+                throw new IllegalArgumentException("Ngày nhận xe không hợp lệ.");
+            }
+
+            fromAt = pickupDate.atStartOfDay();
+            toAt = pickupDate.plusDays(1).atStartOfDay();
+        }
+
+        List<Rental> results = rentals.searchPickup(
+                keyword, searchedId, fromAt, toAt
+        );
+
+        return results.stream()
+                .map(PickupRentalDTO::from)
+                .toList();
+    }
+
+    // View detail của đơn
+
+    @Transactional(readOnly = true)
+    public PickupRentalDTO detail(String staffEmail, Integer rentalId) {
+        requireStaff(staffEmail);
+
+        Rental rental = rentals.findPickupDetail(rentalId)
+                .orElseThrow(() ->
+                        new IllegalArgumentException("Không tìm thấy đơn thuê."));
+
+        return PickupRentalDTO.from(rental);
+    }
+
+    // Hàm xác nhận giao xe
+
+    @Transactional
+    public void confirm(String staffEmail, Integer rentalId) {
+        Account staff = requireStaff(staffEmail);
+        LockedPickup pickup = lockPickup(rentalId);
+
+        Rental rental = pickup.rental();
+        LocalDateTime now = clock.now();
+
+        requireWaitingForPickup(rental);
+        validateConfirm(pickup, now);
+
+        rental.setStatus("RENTED");
+        rental.getVehicle().setVehicleStatus("Rented");
+
+        saveHistory(rental, staff, "STAFF_PICKUP_CONFIRMED", now);
+        notifyCustomer(rental, "Đã giao xe", now);
+
+        em.flush();
+    }
+
+    // Hàm chuyển đơn thành no show
+
+    @Transactional
+    public void markNoShow(String staffEmail, Integer rentalId) {
+        Account staff = requireStaff(staffEmail);
+        LockedPickup pickup = lockPickup(rentalId);
+
+        Rental rental = pickup.rental();
+        LocalDateTime now = clock.now();
+
+        requireWaitingForPickup(rental);
+        updateVehicleAfterNoShow(rental);
+
+        rental.setStatus("NO_SHOW");
+
+        saveHistory(rental, staff, "STAFF_NO_SHOW", now);
+        notifyCustomer(rental, "Ghi nhận không đến nhận xe", now);
+
+        em.flush();
+    }
+
+    // ==================== KIỂM TRA QUYỀN ====================
+
+    private Account requireStaff(String email) {
+        Account account = accounts.findByEmail(email)
+                .orElseThrow(() ->
+                        new ResponseStatusException(HttpStatus.FORBIDDEN));
+
+        boolean isStaff = "STAFF".equalsIgnoreCase(account.getRole());
+        boolean isActive = "ACTIVE".equalsIgnoreCase(account.getStatus());
+
+        if (!isStaff || !isActive) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN);
+        }
+
+        return account;
+    }
+
+    // Từ khóa có thể là tên/email/điện thoại, không bắt buộc là mã đơn.
+    private Integer parseSearchId(String keyword) {
+        try {
+            int id = Integer.parseInt(keyword);
+            return id > 0 ? id : null;
+        } catch (NumberFormatException exception) {
+            return null;
+        }
+    }
+
+    // ==================== KHÓA DỮ LIỆU ====================
+
+    private LockedPickup lockPickup(Integer rentalId) {
+        if (rentalId == null || rentalId <= 0) {
+            throw new IllegalArgumentException("Mã đơn thuê không hợp lệ.");
+        }
+
+        Rental rental = rentals.findById(rentalId)
+                .orElseThrow(() ->
+                        new IllegalArgumentException("Không tìm thấy đơn thuê."));
+
+        var customer = rental.getCustomer();
+        Integer customerId = customer.getCustomerId();
+        Integer vehicleId = rental.getVehicle().getVehicleId();
+
+        // Giữ cùng thứ tự với luồng đặt xe:
+        // khách hàng -> GPLX -> xe -> đơn.
+        em.refresh(customer, LockModeType.PESSIMISTIC_WRITE);
+
+        DrivingLicense license = licenses
+                .findByCustomer_Account_Email(customer.getAccount().getEmail())
+                .orElse(null);
+
+        if (license != null) {
+            em.refresh(license, LockModeType.PESSIMISTIC_WRITE);
+        }
+
+        Vehicle vehicle = vehicles.findForUpdate(vehicleId)
+                .orElseThrow(() ->
+                        new IllegalArgumentException("Không tìm thấy xe."));
+
+        em.refresh(vehicle, LockModeType.PESSIMISTIC_WRITE);
+        em.refresh(rental, LockModeType.PESSIMISTIC_WRITE);
+
+        boolean sameCustomer = Objects.equals(
+                customerId, rental.getCustomer().getCustomerId()
+        );
+
+        boolean sameVehicle = Objects.equals(
+                vehicleId, rental.getVehicle().getVehicleId()
+        );
+
+        if (!sameCustomer || !sameVehicle) {
+            throw new IllegalArgumentException(
+                    "Khách hoặc xe của đơn đã thay đổi. Vui lòng tải lại."
+            );
+        }
+
+        return new LockedPickup(rental, license);
+    }
+
+    // ==================== ĐIỀU KIỆN CHUNG ====================
+
+    private void requireWaitingForPickup(Rental rental) {
+        if (!"BOOKED".equalsIgnoreCase(rental.getStatus())) {
+            throw new IllegalArgumentException(
+                    "Đơn không còn chờ nhận xe. Vui lòng tải lại."
+            );
+        }
+
+        boolean alreadyHandedOver = !rentals
+                .findPickupHandoverIds(rental.getRentalId())
+                .isEmpty();
+
+        if (alreadyHandedOver) {
+            throw new IllegalArgumentException("Đơn đã có biên bản giao xe.");
+        }
+    }
+
+    // ==================== ĐIỀU KIỆN GIAO XE ====================
+
+    private void validateConfirm(LockedPickup pickup, LocalDateTime now) {
+        Rental rental = pickup.rental();
+        Vehicle vehicle = rental.getVehicle();
+
+        if (!payments.isRentalPaid(rental.getRentalId())) {
+            throw new IllegalArgumentException(
+                    "Đơn chưa thanh toán tiền thuê thành công."
+            );
+        }
+
+        if (rental.getStartAt() == null || rental.getEndAt() == null
+                || !rental.getEndAt().isAfter(rental.getStartAt())) {
+            throw new IllegalArgumentException("Thời gian thuê không hợp lệ.");
+        }
+
+        if (now.isBefore(rental.getStartAt())) {
+            throw new IllegalArgumentException("Chưa đến thời điểm nhận xe.");
+        }
+
+        if (!now.isBefore(rental.getEndAt())) {
+            throw new IllegalArgumentException("Đã hết thời gian thuê.");
+        }
+
+        String licenseError = BookingService.eligibility(
+                rental.getCustomer(),
+                pickup.license(),
+                rental.getEndAt()
+        );
+
+        if (licenseError != null) {
+            throw new IllegalArgumentException(licenseError);
+        }
+
+        boolean correctStation = Objects.equals(
+                vehicle.getStation().getStationId(),
+                rental.getPickupStation().getStationId()
+        );
+
+        if (!correctStation) {
+            throw new IllegalArgumentException("Xe không ở đúng trạm nhận.");
+        }
+
+        boolean maintenance = !vehicles
+                .findOpenMaintenanceIdsForPickup(vehicle.getVehicleId())
+                .isEmpty();
+
+        if (maintenance
+                || "Maintenance".equalsIgnoreCase(vehicle.getVehicleStatus())) {
+            throw new IllegalArgumentException("Xe đang bảo trì.");
+        }
+
+        List<String> otherStatuses = rentals.findOtherPickupStatuses(
+                vehicle.getVehicleId(), rental.getRentalId()
+        );
+
+        if (otherStatuses.contains("RENTED")
+                || "Rented".equalsIgnoreCase(vehicle.getVehicleStatus())) {
+            throw new IllegalArgumentException(
+                    "Xe đang phục vụ lượt thuê khác."
+            );
+        }
+
+        boolean ready = "Booked".equalsIgnoreCase(vehicle.getVehicleStatus())
+                || "Available".equalsIgnoreCase(vehicle.getVehicleStatus());
+
+        if (!ready) {
+            throw new IllegalArgumentException(
+                    "Trạng thái xe chưa phù hợp để bàn giao."
+            );
+        }
+    }
+
+    // ==================== XE SAU KHI NO SHOW ====================
+
+    private void updateVehicleAfterNoShow(Rental rental) {
+        Vehicle vehicle = rental.getVehicle();
+
+        List<String> otherStatuses = rentals.findOtherPickupStatuses(
+                vehicle.getVehicleId(), rental.getRentalId()
+        );
+
+        boolean maintenance = !vehicles
+                .findOpenMaintenanceIdsForPickup(vehicle.getVehicleId())
+                .isEmpty();
+
+        if (otherStatuses.contains("RENTED")
+                || "Rented".equalsIgnoreCase(vehicle.getVehicleStatus())) {
+            // No Show không xác nhận một lượt thuê khác đã trả xe.
+            vehicle.setVehicleStatus("Rented");
+        } else if (maintenance
+                || "Maintenance".equalsIgnoreCase(vehicle.getVehicleStatus())) {
+            vehicle.setVehicleStatus("Maintenance");
+        } else if (otherStatuses.contains("BOOKED")) {
+            vehicle.setVehicleStatus("Booked");
+        } else {
+            vehicle.setVehicleStatus("Available");
+        }
+    }
+
+    // ==================== LỊCH SỬ ====================
+
+    private void saveHistory(
+            Rental rental,
+            Account staff,
+            String reason,
+            LocalDateTime now
+    ) {
+        RentalHistory history = new RentalHistory();
+
+        history.setRental(rental);
+        history.setPreviousStatus("BOOKED");
+        history.setNewStatus(rental.getStatus());
+        history.setActorId(staff.getAccountId());
+        history.setChangedAt(now);
+        history.setReason(reason);
+
+        em.persist(history);
+    }
+
+    // ==================== THÔNG BÁO CHO KHÁCH ====================
+
+    private void notifyCustomer(
+            Rental rental,
+            String title,
+            LocalDateTime now
+    ) {
+        BookingNotification notification = new BookingNotification();
+
+        notification.setAccountId(
+                rental.getCustomer().getAccount().getAccountId()
+        );
+        notification.setTitle(title);
+        notification.setContent(
+                "Đơn #" + rental.getRentalId() + ": " + rental.getStatus()
+        );
+        notification.setSentAt(now);
+
+        em.persist(notification);
+    }
+
+    // Gom dữ liệu đã khóa cho một lần thao tác, không lưu vào field của service.
+    private record LockedPickup(Rental rental, DrivingLicense license) {
+    }
+}

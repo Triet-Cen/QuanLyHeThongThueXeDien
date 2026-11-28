@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="vi"
+      xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:fragment="layout(pageTitle, activePage, content)">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <title th:text="${pageTitle + ' - E-Vehicle Staff'}"></title>
+
+    <!-- Dùng cùng giao diện nền với ADMIN -->
+    <link rel="stylesheet" th:href="@{/css/admin.css}">
+
+    <link th:if="${activePage == 'pickup'}"
+          rel="stylesheet"
+          th:href="@{/css/staff-pickup.css}">
+
+    <link rel="stylesheet" th:href="@{/css/staff.css}">
+
+    <script th:if="${activePage == 'pickup'}"
+            defer
+            th:src="@{/js/staff-pickup.js}">
+    </script>
+</head>
+
+<body class="admin-body staff-page">
+<div class="admin-shell">
+
+    <aside class="admin-sidebar">
+        <div class="admin-brand">
+            <div class="admin-brand-mark">EV</div>
+
+            <div>
+                <div class="admin-brand-title">E-Vehicle Rental</div>
+                <div class="admin-brand-subtitle">Nghiệp vụ nhân viên</div>
+            </div>
+        </div>
+
+        <div class="admin-user">
+            <strong sec:authentication="name"></strong>
+
+            <span sec:authorize="hasRole('STAFF')">STAFF ACCESS</span>
+            <span sec:authorize="hasRole('ADMIN')">ADMIN ACCESS</span>
+        </div>
+
+        <nav class="admin-nav-group" aria-label="Menu nhân viên">
+            <details class="admin-nav-section" open>
+                <summary class="admin-nav-label">
+                    Nghiệp vụ
+                    <span class="admin-nav-caret"></span>
+                </summary>
+
+                <a class="admin-nav-link"
+                   th:classappend="${activePage == 'licenses' ? 'active' : ''}"
+                   th:href="@{/staff/licenses}">
+                    <span class="admin-nav-icon">LX</span>
+                    Xác minh GPLX
+                </a>
+
+                <a class="admin-nav-link"
+                   th:classappend="${activePage == 'pickup' ? 'active' : ''}"
+                   th:href="@{/staff/pickup}">
+                    <span class="admin-nav-icon">GX</span>
+                    Giao xe
+                </a>
+            </details>
+        </nav>
+    </aside>
+
+    <main class="admin-main">
+        <header class="admin-topbar">
+            <div class="admin-topbar-left">
+                <div class="admin-page-kicker">Nghiệp vụ thuê xe</div>
+                <div class="admin-page-title" th:text="${pageTitle}"></div>
+            </div>
+
+            <div class="admin-topbar-actions">
+                <a sec:authorize="hasRole('ADMIN')"
+                   class="admin-button light"
+                   th:href="@{/admin}">
+                    Quản trị
+                </a>
+
+                <form method="post" th:action="@{/logout}">
+                    <button type="submit" class="admin-button light">
+                        Đăng xuất
+                    </button>
+                </form>
+            </div>
+        </header>
+
+        <div class="admin-content">
+            <th:block th:replace="${content}"></th:block>
+        </div>
+    </main>
+
+</div>
+</body>
+</html>
