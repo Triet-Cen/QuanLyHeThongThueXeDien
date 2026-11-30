@@ -82,7 +82,7 @@
                         </tr>
 
                         <tr th:each="r : ${rentals}">
-                            <td th:text="${r.rentalId}"></td>
+                            <td th:text="|BBGX${r.rentalId}|"></td>
 
                             <td th:text="${r.customerName}"></td>
 
@@ -184,7 +184,7 @@
                     <dl class="detail-fields">
                         <div>
                             <dt>Rental ID</dt>
-                            <dd th:text="${r.rentalId}"></dd>
+                            <dd th:text="|BBGX${r.rentalId}|"></dd>
                         </div>
 
                         <div>
@@ -285,6 +285,7 @@
 
         <form id="pickup-form"
               method="post"
+              enctype="multipart/form-data"
               th:action="@{/staff/pickup}">
 
             <input type="hidden"
@@ -304,6 +305,13 @@
                    name="pickupDate"
                    th:value="${pickupDate != null
                        ? #temporals.format(pickupDate, 'yyyy-MM-dd') : ''}">
+
+            <div id="handover-image-field" hidden>
+                <label for="handover-images">Ảnh giao xe</label>
+                <input type="file" id="handover-images" name="handoverImages"
+                       accept="image/jpeg,image/png,image/webp" multiple disabled>
+                <p>Tối đa 10 ảnh, mỗi ảnh 5 MiB. Ảnh được lưu vào thư mục riêng của đơn trên Cloudinary.</p>
+            </div>
 
             <div class="modal-actions">
                 <button type="button"

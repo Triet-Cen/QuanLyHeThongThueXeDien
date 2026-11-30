@@ -11,9 +11,11 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.security.Principal;
 import java.time.LocalDate;
+import java.util.List;
 
 @Controller
 @RequestMapping("/staff/pickup")
@@ -91,6 +93,7 @@ public class StaffPickupController {
             @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
             LocalDate pickupDate,
 
+            @RequestParam(name = "handoverImages", required = false) List<MultipartFile> handoverImages,
             Principal principal,
             RedirectAttributes redirect
     ) {
@@ -104,7 +107,7 @@ public class StaffPickupController {
 
             switch (pickupAction) {
                 case "confirm" -> {
-                    pickupService.confirm(email, selectedId);
+                    pickupService.confirm(email, selectedId, handoverImages);
 
                     redirect.addFlashAttribute(
                             "successMessage",

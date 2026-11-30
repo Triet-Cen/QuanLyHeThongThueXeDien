@@ -1,6 +1,7 @@
 package com.example.QuanLyChoThueXeDien.rental.services;
 
 import com.example.QuanLyChoThueXeDien.auth.entities.Account;
+import com.example.QuanLyChoThueXeDien.Cloudinary.CloudinaryHandoverImages;
 import com.example.QuanLyChoThueXeDien.auth.repositories.AccountRepository;
 import com.example.QuanLyChoThueXeDien.license.entities.DrivingLicense;
 import com.example.QuanLyChoThueXeDien.license.repositories.DrivingLicenseRepository;
@@ -18,6 +19,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
@@ -36,6 +40,7 @@ public class StaffPickupService {
     private final PaymentRepository payments;
     private final RentalClock clock;
     private final EntityManager em;
+    private final CloudinaryHandoverImages handoverImages;
 
     // danh sách đơn và lọc đơn
 
@@ -89,6 +94,11 @@ public class StaffPickupService {
 
     @Transactional
     public void confirm(String staffEmail, Integer rentalId) {
+        confirm(staffEmail, rentalId, List.of());
+    }
+
+    @Transactional
+    public void confirm(String staffEmail, Integer rentalId, List<MultipartFile> images) {
         Account staff = requireStaff(staffEmail);
         LockedPickup pickup = lockPickup(rentalId);
 
@@ -97,6 +107,16 @@ public class StaffPickupService {
 
         requireWaitingForPickup(rental);
         validateConfirm(pickup, now);
+
+        var uploadedIds = handoverImages.uploadImages(rental.getRentalId(), images);
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                if (status == STATUS_ROLLED_BACK) {
+                    handoverImages.deleteImages(uploadedIds);
+                }
+            }
+        });
 
         rental.setStatus("RENTED");
         rental.getVehicle().setVehicleStatus("Rented");
@@ -241,9 +261,9 @@ public class StaffPickupService {
             throw new IllegalArgumentException("Thời gian thuê không hợp lệ.");
         }
 
-        if (now.isBefore(rental.getStartAt())) {
+        /*if (now.isBefore(rental.getStartAt())) {
             throw new IllegalArgumentException("Chưa đến thời điểm nhận xe.");
-        }
+        }*/
 
         if (!now.isBefore(rental.getEndAt())) {
             throw new IllegalArgumentException("Đã hết thời gian thuê.");

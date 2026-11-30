@@ -11,6 +11,8 @@
 
     const submitButton = document.getElementById("modal-submit");
     const cancelButton = document.getElementById("modal-cancel");
+    const imageField = document.getElementById("handover-image-field");
+    const imageInput = document.getElementById("handover-images");
 
     let openingButton = null;
     let submitting = false;
@@ -51,10 +53,13 @@
             // Lấy từ chính nút được click, không lấy từ detail đang mở.
             actionInput.value = action;
             rentalInput.value = rentalId;
+            imageField.hidden = action !== "confirm";
+            imageInput.disabled = action !== "confirm";
+            imageInput.value = "";
 
             title.textContent = content.title;
             description.textContent = content.description;
-            rentalLabel.textContent = rentalId;
+            rentalLabel.textContent = `BBGX${rentalId}`;
 
             submitButton.textContent = content.buttonText;
             submitButton.className = content.buttonClass;
