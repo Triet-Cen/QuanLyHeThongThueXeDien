@@ -23,11 +23,16 @@ public class CloudinaryHandoverImages {
     private static final Logger logger = LoggerFactory.getLogger(CloudinaryHandoverImages.class);
     private final CloudinaryConnection connection;
 
-    /** Upload sẽ tự tạo handover-images/don-{mã đơn}; trả ID để dọn ảnh nếu lưu đơn lỗi. */
-    public List<String> uploadImages(Integer rentalId, List<MultipartFile> files) {
+    public static String folderForRental(Integer rentalId) {
         if (rentalId == null || rentalId <= 0) {
             throw new IllegalArgumentException("Mã đơn thuê không hợp lệ.");
         }
+        return "handover-images/don-" + rentalId;
+    }
+
+    /** Upload sẽ tự tạo handover-images/don-{mã đơn}; trả ID để dọn ảnh nếu lưu đơn lỗi. */
+    public List<String> uploadImages(Integer rentalId, List<MultipartFile> files) {
+        String folder = folderForRental(rentalId);
         var images = validateImages(files);
         if (images.isEmpty()) {
             return List.of();
@@ -36,7 +41,6 @@ public class CloudinaryHandoverImages {
             throw new IllegalArgumentException("Chưa cấu hình Cloudinary. Vui lòng kiểm tra file .env.");
         }
 
-        String folder = "handover-images/don-" + rentalId;
         List<String> uploadedIds = new ArrayList<>();
         try {
             for (ImageFile image : images) {

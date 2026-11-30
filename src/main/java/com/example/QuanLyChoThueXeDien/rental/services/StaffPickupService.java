@@ -4,9 +4,13 @@ import com.example.QuanLyChoThueXeDien.auth.entities.Account;
 import com.example.QuanLyChoThueXeDien.Cloudinary.CloudinaryHandoverImages;
 import com.example.QuanLyChoThueXeDien.auth.repositories.AccountRepository;
 import com.example.QuanLyChoThueXeDien.license.entities.DrivingLicense;
+import com.example.QuanLyChoThueXeDien.license.entities.LicenseVerifier;
 import com.example.QuanLyChoThueXeDien.license.repositories.DrivingLicenseRepository;
+import com.example.QuanLyChoThueXeDien.license.repositories.LicenseVerifierRepository;
 import com.example.QuanLyChoThueXeDien.payment.repositories.PaymentRepository;
 import com.example.QuanLyChoThueXeDien.rental.dtos.PickupRentalDTO;
+import com.example.QuanLyChoThueXeDien.rental.dtos.HandoverForm;
+import com.example.QuanLyChoThueXeDien.rental.entities.HandoverReport;
 import com.example.QuanLyChoThueXeDien.rental.entities.BookingNotification;
 import com.example.QuanLyChoThueXeDien.rental.entities.Rental;
 import com.example.QuanLyChoThueXeDien.rental.entities.RentalHistory;
@@ -41,6 +45,7 @@ public class StaffPickupService {
     private final RentalClock clock;
     private final EntityManager em;
     private final CloudinaryHandoverImages handoverImages;
+    private final LicenseVerifierRepository staffProfiles;
 
     // danh sách đơn và lọc đơn
 
@@ -93,13 +98,11 @@ public class StaffPickupService {
     // Hàm xác nhận giao xe
 
     @Transactional
-    public void confirm(String staffEmail, Integer rentalId) {
-        confirm(staffEmail, rentalId, List.of());
-    }
-
-    @Transactional
-    public void confirm(String staffEmail, Integer rentalId, List<MultipartFile> images) {
+    public void confirm(String staffEmail, Integer rentalId, List<MultipartFile> images, HandoverForm form) {
         Account staff = requireStaff(staffEmail);
+        form.validate();
+        LicenseVerifier deliveringStaff = staffProfiles.findByAccount_Email(staffEmail)
+                .orElseThrow(() -> new IllegalArgumentException("Tài khoản chưa có hồ sơ nhân viên trong bảng nhan_vien."));
         LockedPickup pickup = lockPickup(rentalId);
 
         Rental rental = pickup.rental();
@@ -118,6 +121,7 @@ public class StaffPickupService {
             }
         });
 
+        saveHandoverReport(rental, deliveringStaff, form, now);
         rental.setStatus("RENTED");
         rental.getVehicle().setVehicleStatus("Rented");
 
@@ -125,6 +129,19 @@ public class StaffPickupService {
         notifyCustomer(rental, "Đã giao xe", now);
 
         em.flush();
+    }
+
+    private void saveHandoverReport(Rental rental, LicenseVerifier staff, HandoverForm form, LocalDateTime now) {
+        HandoverReport report = new HandoverReport();
+        report.setRental(rental);
+        report.setStaff(staff);
+        report.setHandedOverAt(now);
+        report.setBatteryLevel(form.getBatteryLevel());
+        report.setInteriorCondition(form.getInteriorCondition().strip());
+        report.setExteriorCondition(form.getExteriorCondition().strip());
+        report.setNotes(form.getNotes() == null ? null : form.getNotes().strip());
+        report.setImageFolder(CloudinaryHandoverImages.folderForRental(rental.getRentalId()));
+        em.persist(report);
     }
 
     // Hàm chuyển đơn thành no show

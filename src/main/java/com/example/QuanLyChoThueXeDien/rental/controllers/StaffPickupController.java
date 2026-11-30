@@ -1,6 +1,7 @@
 package com.example.QuanLyChoThueXeDien.rental.controllers;
 
 import com.example.QuanLyChoThueXeDien.rental.services.StaffPickupService;
+import com.example.QuanLyChoThueXeDien.rental.dtos.HandoverForm;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -12,6 +13,7 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.web.multipart.MultipartFile;
+import org.springframework.validation.BindingResult;
 
 import java.security.Principal;
 import java.time.LocalDate;
@@ -94,6 +96,8 @@ public class StaffPickupController {
             LocalDate pickupDate,
 
             @RequestParam(name = "handoverImages", required = false) List<MultipartFile> handoverImages,
+            @ModelAttribute HandoverForm handoverForm,
+            BindingResult handoverErrors,
             Principal principal,
             RedirectAttributes redirect
     ) {
@@ -107,7 +111,10 @@ public class StaffPickupController {
 
             switch (pickupAction) {
                 case "confirm" -> {
-                    pickupService.confirm(email, selectedId, handoverImages);
+                    if (handoverErrors.hasErrors()) {
+                        throw new IllegalArgumentException("Thông tin biên bản không hợp lệ. Vui lòng kiểm tra mức pin.");
+                    }
+                    pickupService.confirm(email, selectedId, handoverImages, handoverForm);
 
                     redirect.addFlashAttribute(
                             "successMessage",

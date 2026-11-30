@@ -476,3 +476,14 @@
         font-size: 24px;
     }
 }
+.pickup-page .handover-fields { border: 0; padding: 0; min-width: 0; }
+.pickup-page .handover-fields label { display: block; margin: 12px 0 6px; }
+.pickup-page .handover-fields input,
+.pickup-page .handover-fields textarea {
+    box-sizing: border-box;
+    width: 100%;
+    padding: 10px;
+    border: 1px solid #d1d5db;
+    border-radius: 6px;
+    font: inherit;
+}

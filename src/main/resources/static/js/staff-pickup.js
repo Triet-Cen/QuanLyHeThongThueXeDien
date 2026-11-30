@@ -13,6 +13,7 @@
     const cancelButton = document.getElementById("modal-cancel");
     const imageField = document.getElementById("handover-image-field");
     const imageInput = document.getElementById("handover-images");
+    let handoverRentalId = null;
 
     let openingButton = null;
     let submitting = false;
@@ -54,8 +55,14 @@
             actionInput.value = action;
             rentalInput.value = rentalId;
             imageField.hidden = action !== "confirm";
+            imageField.disabled = action !== "confirm";
             imageInput.disabled = action !== "confirm";
             imageInput.value = "";
+            if (action === "confirm" && handoverRentalId !== rentalId) {
+                imageField.querySelectorAll("textarea").forEach(field => { field.value = ""; });
+                document.getElementById("handover-battery").value = button.dataset.batteryLevel || "";
+                handoverRentalId = rentalId;
+            }
 
             title.textContent = content.title;
             description.textContent = content.description;
