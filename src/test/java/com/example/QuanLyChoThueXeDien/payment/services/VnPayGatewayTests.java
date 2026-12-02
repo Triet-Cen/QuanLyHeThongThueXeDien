@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.*;
 
 class VnPayGatewayTests {
     private final VnPayGateway gateway = new VnPayGateway("TEST","fixture-only","https://gateway.invalid/pay",
-        "https://merchant.invalid/payments/vnpay/return","https://merchant.invalid/payments/vnpay/ipn",30);
+        "https://merchant.invalid/payments/vnpay/return","https://merchant.invalid/payments/vnpay/ipn",30,VnPayGateway.Mode.PUBLIC);
     private final LocalDateTime now = LocalDateTime.of(2030,1,1,8,10);
 
     static String checksum(String data) throws Exception {
@@ -52,7 +52,7 @@ class VnPayGatewayTests {
     }
 
     @Test void vp26_missingCallbackAndFeePolicyFailClosed() {
-        var missing = new VnPayGateway("TEST","fixture-only","https://gateway.invalid/pay","","",0);
+        var missing = new VnPayGateway("TEST","fixture-only","https://gateway.invalid/pay","","",0,VnPayGateway.Mode.PUBLIC);
         assertThrows(IllegalArgumentException.class,()->missing.buildPaymentUrl("REF",BigDecimal.ONE,now,now.plusMinutes(1),"::1"));
         assertThrows(IllegalArgumentException.class,()->missing.getFeePaymentDeadline(now));
         assertEquals(now.plusMinutes(30),gateway.getFeePaymentDeadline(now));

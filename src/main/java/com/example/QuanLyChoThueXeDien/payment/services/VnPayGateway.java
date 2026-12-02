@@ -17,13 +17,20 @@ import java.util.*;
 
 @Component
 public class VnPayGateway {
+    enum Mode { LOCAL, PUBLIC }
+
+    private static final String SANDBOX_URL = "https://sandbox.vnpayment.vn/paymentv2/vpcpay.html";
+    private static final String LOCAL_RETURN_URL = "http://localhost:8080/payments/vnpay/return";
+    private final Mode mode;
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("yyyyMMddHHmmss");
     private final String merchant, secret, gateway, returnUrl, ipnUrl;
     private final int feeMinutes;
 
     VnPayGateway(@Value("${VNPAY_TMN_CODE:}") String merchant, @Value("${VNPAY_HASH_SECRET:}") String secret,
                  @Value("${VNPAY_URL:}") String gateway, @Value("${VNPAY_RETURN_URL:}") String returnUrl,
-                 @Value("${VNPAY_IPN_URL:}") String ipnUrl, @Value("${VNPAY_FEE_ATTEMPT_MINUTES:15}") int feeMinutes) {
+                 @Value("${VNPAY_IPN_URL:}") String ipnUrl, @Value("${VNPAY_FEE_ATTEMPT_MINUTES:15}") int feeMinutes,
+                 @Value("${VNPAY_MODE:public}") Mode mode) {
+        this.mode = mode;
         this.merchant = merchant;
         this.secret = secret;
         this.gateway = gateway;
@@ -40,8 +47,9 @@ public class VnPayGateway {
     }
 
     String buildPaymentUrl(String ref, BigDecimal amount, LocalDateTime created, LocalDateTime expires, String ip) {
-        if (secret.isBlank() || merchant.isBlank() || !isHttpsUrl(gateway) || !isHttpsUrl(returnUrl) || !isHttpsUrl(ipnUrl))
-            throw new IllegalArgumentException("Chưa đủ cấu hình merchant, URL thanh toán, Return hoặc IPN HTTPS.");
+        if (secret.isBlank() || merchant.isBlank() || !isHttpsUrl(gateway))
+            throw new IllegalArgumentException("Chưa đủ cấu hình merchant hoặc URL thanh toán VNPay HTTPS.");
+        String callbackUrl = paymentReturnUrl();
         var p = new TreeMap<String,String>();
         p.put("vnp_Version","2.1.0");
         p.put("vnp_Command","pay");
@@ -52,12 +60,23 @@ public class VnPayGateway {
         p.put("vnp_OrderInfo","Thanh toan " + ref);
         p.put("vnp_OrderType","other");
         p.put("vnp_Locale","vn");
-        p.put("vnp_ReturnUrl",returnUrl);
+        p.put("vnp_ReturnUrl",callbackUrl);
         p.put("vnp_IpAddr",ip);
         p.put("vnp_CreateDate",DATE.format(created));
         p.put("vnp_ExpireDate",DATE.format(expires));
         String query = buildSignedQuery(p);
         return gateway + "?" + query + "&vnp_SecureHash=" + createSignature(query);
+    }
+
+    private String paymentReturnUrl() {
+        if (mode == Mode.LOCAL) {
+            if (!SANDBOX_URL.equals(gateway))
+                throw new IllegalArgumentException("Chế độ local chỉ dùng được với VNPay sandbox.");
+            return LOCAL_RETURN_URL;
+        }
+        if (!isHttpsUrl(returnUrl) || !isHttpsUrl(ipnUrl))
+            throw new IllegalArgumentException("Chế độ public cần URL Return và IPN dùng HTTPS.");
+        return returnUrl;
     }
 
     private static boolean isHttpsUrl(String url) {
