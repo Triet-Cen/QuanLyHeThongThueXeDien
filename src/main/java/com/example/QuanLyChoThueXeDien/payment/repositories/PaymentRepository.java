@@ -36,8 +36,8 @@ public class PaymentRepository {
         var keys = new GeneratedKeyHolder();
         db.update(connection -> {
             var s = connection.prepareStatement("""
-                INSERT INTO giao_dich_thanh_toan(MaDonThue,LoaiThanhToan,SoTien,ThoiGianGiaoDich,TrangThaiGD)
-                VALUES(?,?,?,?,'PENDING')
+                INSERT INTO giao_dich_thanh_toan(MaDonThue,LoaiThanhToan,SoTien,ThoiGianGiaoDich,TrangThaiGD,PhuongThucThanhToan)
+                VALUES(?,?,?,?,'PENDING','VNPAY')
                 """,Statement.RETURN_GENERATED_KEYS);
             s.setInt(1,rental); s.setString(2,kind); s.setBigDecimal(3,amount);
             s.setObject(4,now); return s;
@@ -82,11 +82,31 @@ public class PaymentRepository {
             """,Boolean.class,rental));
     }
 
-    public void markFeePaid(PaymentAttempt a, PaymentFee fee) {
+    public void markFeePaid(int rental, int feeId) {
         if (db.update("""
             UPDATE phi_phat_sinh SET TrangThaiThanhToan='PAID'
             WHERE MaPhi=? AND MaDonThue=? AND TrangThaiThanhToan IN ('UNPAID','CHƯA THANH TOÁN')
-            """,fee.id(),a.rental()) != 1) throw new IllegalStateException("Khoản phí đã thay đổi.");
+            """,feeId,rental) != 1) throw new IllegalStateException("Khoản phí đã thay đổi.");
+    }
+
+    // Tiền mặt: 1 giao dịch EXTRA_FEE/CASH/SUCCESS, trả về MaGD để ghi lịch sử.
+    public int saveCashReceipt(int rental, BigDecimal amount, LocalDateTime now) {
+        var keys = new GeneratedKeyHolder();
+        db.update(connection -> {
+            var s = connection.prepareStatement("""
+                INSERT INTO giao_dich_thanh_toan(MaDonThue,LoaiThanhToan,SoTien,ThoiGianGiaoDich,TrangThaiGD,PhuongThucThanhToan)
+                VALUES(?,'EXTRA_FEE',?,?,'SUCCESS','CASH')
+                """,Statement.RETURN_GENERATED_KEYS);
+            s.setInt(1,rental); s.setBigDecimal(2,amount); s.setObject(3,now); return s;
+        },keys);
+        return Objects.requireNonNull(keys.getKey()).intValue();
+    }
+
+    public void recordCashHistory(int rental, int receiptId, int staffAccountId, LocalDateTime now) {
+        db.update("""
+            INSERT INTO lich_su_trang_thai_don(MaDonThue,TrangThaiCu,TrangThaiMoi,ThoiGianThayDoi,MaTKThucHien,GhiChu)
+            VALUES(?,'RENTED','RENTED',?,?,?)
+            """,rental,now,staffAccountId,"CASH_FEE #"+receiptId);
     }
 
     public void updateAttemptStatus(PaymentAttempt a, VnPayEvent e, String status, LocalDateTime now) {

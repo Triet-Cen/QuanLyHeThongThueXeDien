@@ -12,15 +12,24 @@
     <!-- Dùng cùng giao diện nền với ADMIN -->
     <link rel="stylesheet" th:href="@{/css/admin.css}">
 
-    <link th:if="${activePage == 'pickup'}"
+    <link th:if="${activePage == 'pickup' or activePage == 'returns'}"
           rel="stylesheet"
           th:href="@{/css/staff-pickup.css}">
+
+    <link th:if="${activePage == 'returns'}"
+          rel="stylesheet"
+          th:href="@{/css/staff-return.css}">
 
     <link rel="stylesheet" th:href="@{/css/staff.css}">
 
     <script th:if="${activePage == 'pickup'}"
             defer
             th:src="@{/js/staff-pickup.js}">
+    </script>
+
+    <script th:if="${activePage == 'returns'}"
+            defer
+            th:src="@{/js/staff-return.js}">
     </script>
 </head>
 
@@ -63,6 +72,13 @@
                    th:href="@{/staff/pickup}">
                     <span class="admin-nav-icon">GX</span>
                     Giao xe
+                </a>
+
+                <a class="admin-nav-link"
+                   th:classappend="${activePage == 'returns' ? 'active' : ''}"
+                   th:href="@{/staff/returns}">
+                    <span class="admin-nav-icon">TX</span>
+                    Trả xe
                 </a>
             </details>
         </nav>

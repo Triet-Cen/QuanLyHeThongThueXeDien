@@ -18,6 +18,7 @@
     <section class="glass-card vehicle-section">
         <h1>Xác nhận đặt xe</h1>
         <p>Kiểm tra thông tin trước khi xác nhận. Xe chỉ được giữ lịch sau khi tạo đơn thành công.</p>
+        <p>Hai lượt thuê cùng xe phải cách nhau ít nhất 24 giờ để kiểm tra, sạc và bảo trì.</p>
         <p class="booking-error" role="alert" th:if="${errorMessage}" th:text="${errorMessage}"></p>
         <p class="booking-error" role="alert" th:if="${quoteError}" th:text="${quoteError}"></p>
         <div th:if="${quote != null}" class="booking-grid">
@@ -25,6 +26,8 @@
                 <img class="booking-image" th:if="${!#strings.isEmpty(quote.imageUrl)}" th:src="@{${quote.imageUrl}}" th:alt="${quote.modelName}">
                 <h2 th:text="${quote.modelName}"></h2><p th:text="${quote.description}"></p>
                 <dl class="booking-details">
+                    <dt>Mã xe</dt><dd th:text="|XE${bookingForm.vehicleId}|"></dd>
+                    <dt>Biển số</dt><dd th:text="${quote.licensePlate}"></dd>
                     <dt>Trạm nhận và trả</dt><dd th:text="${quote.stationName}"></dd>
                     <dt>Nhận xe</dt><dd th:text="${#temporals.format(bookingForm.startAt,'HH:mm:ss dd/MM/yyyy')}"></dd>
                     <dt>Trả xe</dt><dd th:text="${#temporals.format(bookingForm.endAt,'HH:mm:ss dd/MM/yyyy')}"></dd>

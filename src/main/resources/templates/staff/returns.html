@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="vi"
+      xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{staff/fragment/layout ::
+          layout('Trả xe', 'returns', ~{::#staff-returns})}">
+<body>
+
+<section id="staff-returns" class="pickup-page">
+    <div class="pickup-content">
+        <h1>Tiếp nhận trả xe</h1>
+        <p class="subtitle">Kiểm tra và nhận lại xe từ các đơn đang thuê của trạm.</p>
+
+        <div class="notice notice-success" role="status"
+             th:if="${successMessage}" th:text="${successMessage}"></div>
+        <div class="notice notice-error" role="alert"
+             th:if="${errorMessage}" th:text="${errorMessage}"></div>
+
+        <!-- Bộ lọc -->
+        <form class="card pickup-toolbar" method="get" th:action="@{/staff/returns}">
+            <label for="return-query" class="rt-sr-only">Tìm đơn</label>
+            <input id="return-query" type="search" name="query" th:value="${query}"
+                   placeholder="Mã đơn, khách, điện thoại hoặc biển số">
+            <button type="submit" class="btn btn-primary">Tìm</button>
+        </form>
+
+        <!-- Danh sách -->
+        <section class="card">
+            <div class="rt-list-head">
+                <h2>Xe đang chờ trả</h2>
+                <span class="rt-badge rt-badge-warn">RENTED</span>
+            </div>
+            <table class="pickup-table">
+                <thead>
+                <tr>
+                    <th>Mã đơn</th>
+                    <th>Khách</th>
+                    <th>Điện thoại</th>
+                    <th>Xe</th>
+                    <th>Hẹn trả</th>
+                    <th>Tình trạng</th>
+                    <th>Thao tác</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:if="${#lists.isEmpty(rentals)}">
+                    <td colspan="7">Không có đơn đang thuê tại trạm của bạn.</td>
+                </tr>
+                <tr th:each="r : ${rentals}">
+                    <td th:text="${'#' + r.rentalId}"></td>
+                    <td th:text="${r.customerName}"></td>
+                    <td th:text="${r.phone}"></td>
+                    <td>
+                        <span th:text="${r.vehicleModel}"></span><br>
+                        <small th:text="${r.licensePlate}"></small>
+                    </td>
+                    <td th:text="${#temporals.format(r.endAt, 'dd/MM/yyyy HH:mm')}"></td>
+                    <td>
+                        <span class="rt-badge"
+                              th:classappend="${r.waitingForExtra or r.overdue ? 'rt-badge-warn' : 'rt-badge-active'}"
+                              th:text="${r.waitingForExtra ? 'Chờ xử lý phát sinh'
+                                      : (r.overdue ? 'Quá giờ trả' : 'Đang thuê')}"></span>
+                    </td>
+                    <td>
+                        <a class="btn btn-primary rt-inspect"
+                           th:href="@{/staff/returns(query=${query}, rentalId=${r.rentalId})}">Kiểm tra &amp; trả xe</a>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </section>
+
+        <!-- Chi tiết: 2 cột -->
+        <div class="rt-detail-grid" th:if="${selectedRental}" th:with="d=${selectedRental}">
+
+            <!-- Cột trái: tổng quan đơn (chỉ đọc) -->
+            <section class="card rt-overview">
+                <header class="rt-detail-head">
+                    <h2>Tổng quan đơn thuê</h2>
+                    <span class="rt-badge"
+                          th:classappend="${d.waitingForExtra ? 'rt-badge-warn'
+                              : (d.status == 'COMPLETED' ? 'rt-badge-done'
+                              : (d.overdue ? 'rt-badge-warn' : 'rt-badge-active'))}"
+                          th:text="${d.waitingForExtra ? 'Chờ xử lý phát sinh'
+                              : (d.status == 'COMPLETED' ? 'Đã hoàn tất'
+                              : (d.overdue ? 'Quá giờ trả' : 'Đang thuê'))}"></span>
+                </header>
+
+                <div class="rt-block">
+                    <h3 class="rt-block-title">Thông tin khách hàng</h3>
+                    <div class="rt-rows">
+                        <div class="rt-row"><span class="rt-k">Họ tên</span><span class="rt-v" th:text="${d.customerName}"></span></div>
+                        <div class="rt-row"><span class="rt-k">Email</span><span class="rt-v" th:text="${d.email ?: '—'}"></span></div>
+                        <div class="rt-row"><span class="rt-k">Điện thoại</span><span class="rt-v" th:text="${d.phone}"></span></div>
+                    </div>
+                </div>
+
+                <div class="rt-block">
+                    <h3 class="rt-block-title">Thông tin thuê</h3>
+                    <div class="rt-rows">
+                        <div class="rt-row"><span class="rt-k">Mã đơn</span><span class="rt-v" th:text="${'#' + d.rentalId}"></span></div>
+                        <div class="rt-row"><span class="rt-k">Kỳ thuê</span><span class="rt-v"
+                            th:text="${#temporals.format(d.startAt, 'dd/MM/yyyy') + ' – ' + #temporals.format(d.endAt, 'dd/MM/yyyy')}"></span></div>
+                        <div class="rt-row"><span class="rt-k">Tổng tiền</span><span class="rt-v"
+                            th:text="${d.totalAmount != null ? #numbers.formatInteger(d.totalAmount, 1, 'POINT') + 'đ' : '—'}"></span></div>
+                        <div class="rt-row"><span class="rt-k">Giá/ngày</span><span class="rt-v"
+                            th:text="${#numbers.formatInteger(d.dailyRate, 1, 'POINT') + 'đ'}"></span></div>
+                        <div class="rt-row"><span class="rt-k">Trạm nhận</span><span class="rt-v" th:text="${d.stationName}"></span></div>
+                    </div>
+                </div>
+
+                <!-- Banner phí trễ (đỏ) khi có giờ trễ -->
+                <div class="rt-late-banner" th:if="${d.lateHours > 0}">
+                    <span th:text="${'Xe trả trễ ' + d.lateHours + ' giờ. Phí trễ'
+                          + (d.received ? '' : ' nếu nhận ngay') + ': '
+                          + #numbers.formatInteger(d.lateFee, 1, 'POINT') + 'đ.'}"></span>
+                </div>
+
+                <div class="rt-block">
+                    <h3 class="rt-block-title">Thông tin xe</h3>
+                    <div class="rt-rows">
+                        <div class="rt-row"><span class="rt-k">Mẫu xe</span><span class="rt-v" th:text="${d.vehicleModel}"></span></div>
+                        <div class="rt-row"><span class="rt-k">Biển số</span><span class="rt-v" th:text="${d.licensePlate}"></span></div>
+                        <div class="rt-row"><span class="rt-k">Giao thực tế</span><span class="rt-v"
+                            th:text="${d.handedOverAt != null ? #temporals.format(d.handedOverAt, 'dd/MM/yyyy HH:mm') : '—'}"></span></div>
+                        <div class="rt-row"><span class="rt-k">Pin khi giao</span><span class="rt-v"
+                            th:text="${d.handoverBattery != null ? d.handoverBattery + '%' : '—'}"></span></div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Cột phải: ghi nhận tình trạng (hoặc biên bản đã lưu) -->
+            <aside class="card rt-side">
+                <header class="rt-detail-head">
+                    <h2>Tình trạng xe khi trả</h2>
+                </header>
+
+                <!-- Đã có biên bản: chỉ đọc -->
+                <div class="rt-side-body" th:if="${d.received}">
+                    <div class="rt-rows">
+                        <div class="rt-row"><span class="rt-k">Giờ trả</span><span class="rt-v"
+                            th:text="${#temporals.format(d.returnedAt, 'dd/MM/yyyy HH:mm')}"></span></div>
+                        <div class="rt-row"><span class="rt-k">Pin khi trả</span><span class="rt-v" th:text="${d.returnBattery + '%'}"></span></div>
+                        <div class="rt-row"><span class="rt-k">Tình trạng</span>
+                            <span class="rt-v">
+                                <span class="rt-chip"
+                                      th:classappend="${d.vehicleCondition == 'DAMAGED' ? 'rt-chip-bad' : 'rt-chip-ok'}"
+                                      th:text="${d.vehicleCondition == 'DAMAGED' ? 'Hư hỏng' : 'Bình thường'}"></span>
+                            </span>
+                        </div>
+                        <div class="rt-row"><span class="rt-k">Ảnh</span><span class="rt-v"
+                            th:text="${d.hasPhotos ? 'Đã lưu trên Cloudinary' : 'Không có ảnh (đã xác nhận)'}"></span></div>
+                        <div class="rt-row"><span class="rt-k">Ghi chú</span><span class="rt-v" th:text="${d.returnNotes ?: '—'}"></span></div>
+                    </div>
+
+                    <!-- Phí phát sinh đã ghi nhận -->
+                    <div class="rt-fee" th:if="${d.fees != null and !d.fees.isEmpty()}">
+                        <h3 class="rt-block-title">Phí phát sinh</h3>
+                        <table class="rt-fee-table">
+                            <thead>
+                            <tr><th>Loại</th><th>Lý do</th><th>Số tiền</th><th>Trạng thái</th></tr>
+                            </thead>
+                            <tbody>
+                            <tr th:each="f : ${d.fees}">
+                                <td th:text="${f.type() == 'DAMAGE_FEE' ? 'Phí hư hỏng' : 'Phí trễ'}"></td>
+                                <td th:text="${f.reason()}"></td>
+                                <td th:text="${#numbers.formatInteger(f.amount(), 1, 'POINT') + 'đ'}"></td>
+                                <td><span class="rt-chip"
+                                          th:classappend="${f.unpaid() ? 'rt-chip-bad' : 'rt-chip-ok'}"
+                                          th:text="${f.unpaid() ? 'Chưa thanh toán' : 'Đã thanh toán'}"></span></td>
+                            </tr>
+                            </tbody>
+                        </table>
+                        <div class="rt-fee-total" th:if="${d.unpaidTotal != null and d.unpaidTotal.signum() > 0}">
+                            <span>Còn phải thu</span>
+                            <span th:text="${#numbers.formatInteger(d.unpaidTotal, 1, 'POINT') + 'đ'}"></span>
+                        </div>
+                    </div>
+
+                    <!-- Còn nợ: khách VNPay hoặc Staff thu tiền mặt -->
+                    <div class="rt-actions"
+                         th:if="${d.unpaidTotal != null and d.unpaidTotal.signum() > 0 and d.status == 'RENTED'}">
+                        <p class="rt-hint">Khách có thể thanh toán VNPay trong mục "Đơn của tôi". Hoặc Staff thu tiền mặt:</p>
+                        <form id="cash-form" method="post"
+                              th:action="@{/staff/returns/{id}/collect-cash(id=${d.rentalId})}">
+                            <input type="hidden" name="query" th:value="${query}">
+                            <input type="hidden" name="invoiceKey" th:value="${d.invoiceKey}">
+                            <button type="submit" class="btn btn-primary rt-submit"
+                                    th:attr="data-amount=${#numbers.formatInteger(d.unpaidTotal, 1, 'POINT')}">
+                                Xác nhận đã thu tiền mặt
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Hết nợ nhưng đơn còn RENTED: hoàn tất -->
+                    <div class="rt-actions"
+                         th:if="${(d.unpaidTotal == null or d.unpaidTotal.signum() == 0) and d.status == 'RENTED'}">
+                        <form id="complete-form" method="post"
+                              th:action="@{/staff/returns/{id}/complete(id=${d.rentalId})}">
+                            <input type="hidden" name="query" th:value="${query}">
+                            <button type="submit" class="btn btn-primary rt-submit">Hoàn tất trả xe</button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Chưa có biên bản: form tiếp nhận -->
+                <form th:unless="${d.received}" id="return-form" class="rt-form"
+                      method="post" enctype="multipart/form-data"
+                      th:action="@{/staff/returns/{id}/receive(id=${d.rentalId})}">
+                    <input type="hidden" name="query" th:value="${query}">
+                    <input type="hidden" id="confirm-no-photo" name="confirmNoPhoto" value="false">
+
+                    <div class="rt-form-row">
+                        <label for="return-time">Thời gian trả thực tế</label>
+                        <input id="return-time" name="returnedAt" type="datetime-local" required
+                               th:value="${#temporals.format(now, 'yyyy-MM-dd''T''HH:mm')}"
+                               th:max="${#temporals.format(now, 'yyyy-MM-dd''T''HH:mm')}">
+                    </div>
+
+                    <div class="rt-form-row">
+                        <label for="return-battery">Mức pin khi trả (%)</label>
+                        <input id="return-battery" name="batteryLevel" type="number"
+                               min="0" max="100" step="0.01" required>
+                    </div>
+
+                    <div class="rt-form-row">
+                        <label for="return-condition">Tình trạng xe</label>
+                        <select id="return-condition" name="vehicleCondition">
+                            <option value="NORMAL" selected>Bình thường</option>
+                            <option value="DAMAGED">Hư hỏng</option>
+                        </select>
+                    </div>
+
+                    <div id="damage-block" hidden>
+                        <div class="rt-form-row">
+                            <label for="damage-severity">Mức độ hư hỏng</label>
+                            <select id="damage-severity" name="damageSeverity">
+                                <option value="">— Chọn —</option>
+                                <option value="LOW">Nhẹ</option>
+                                <option value="MEDIUM">Trung bình</option>
+                                <option value="HIGH">Nặng</option>
+                            </select>
+                        </div>
+                        <div class="rt-form-row">
+                            <label for="damage-fee">Phí hư hỏng (đồng)</label>
+                            <input id="damage-fee" name="damageFee" type="number" min="0" step="1" value="0">
+                        </div>
+                    </div>
+
+                    <div class="rt-form-row">
+                        <label for="return-notes">Ghi chú <span class="rt-hint">(bắt buộc nếu hư hỏng)</span></label>
+                        <textarea id="return-notes" name="notes" rows="3" maxlength="4000"
+                                  placeholder="Ghi chú kiểm tra"></textarea>
+                    </div>
+
+                    <div class="rt-form-row">
+                        <label for="return-images">Ảnh trả xe</label>
+                        <input type="file" id="return-images" name="returnImages"
+                               accept="image/jpeg,image/png,image/webp" multiple>
+                        <p class="rt-hint">Tối đa 10 ảnh, mỗi ảnh 5 MiB.</p>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary rt-submit">Xác nhận tiếp nhận xe</button>
+                </form>
+            </aside>
+        </div>
+    </div>
+
+    <!-- Q2: thiếu ảnh thì hỏi lại; server vẫn kiểm tra cờ confirmNoPhoto. -->
+    <dialog id="no-photo-dialog" class="pickup-modal"
+            aria-labelledby="no-photo-title" aria-describedby="no-photo-description">
+        <div class="modal-heading">
+            <h2 id="no-photo-title">Bạn muốn xác nhận?</h2>
+        </div>
+        <p id="no-photo-description">Ảnh trả xe hiện chưa có.</p>
+        <div class="modal-actions">
+            <button type="button" class="btn btn-light" id="no-photo-back">Quay lại thêm ảnh</button>
+            <button type="button" class="btn btn-primary" id="no-photo-continue">Vẫn xác nhận</button>
+        </div>
+    </dialog>
+
+    <!-- Xác nhận đã nhận đủ tiền mặt trước khi ghi nhận. -->
+    <dialog id="cash-dialog" class="pickup-modal"
+            aria-labelledby="cash-title" aria-describedby="cash-desc">
+        <div class="modal-heading">
+            <h2 id="cash-title">Xác nhận thu tiền mặt</h2>
+        </div>
+        <p id="cash-desc">Bạn xác nhận đã nhận đủ tiền mặt từ khách?</p>
+        <div class="modal-actions">
+            <button type="button" class="btn btn-light" id="cash-cancel">Hủy</button>
+            <button type="button" class="btn btn-primary" id="cash-confirm">Xác nhận đã thu</button>
+        </div>
+    </dialog>
+</section>
+
+</body>
+</html>

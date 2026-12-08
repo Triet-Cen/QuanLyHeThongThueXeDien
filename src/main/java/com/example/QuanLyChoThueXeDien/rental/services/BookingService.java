@@ -67,7 +67,8 @@ public class BookingService {
         LocalDateTime now = clock.now();
         validateTime(form, now);
         if (!rentals.conflicting(vehicle.getVehicleId(), form.getStartAt(), form.getEndAt(), now).isEmpty())
-            throw new IllegalArgumentException("Xe vừa được đặt trong khoảng giờ này. Vui lòng chọn xe hoặc lịch khác.");
+            throw new IllegalArgumentException("Xe đang được giữ chỗ chờ thanh toán hoặc đã được đặt trong khoảng giờ này. "
+                + "Hai lượt thuê cùng xe phải cách nhau ít nhất 24 giờ để kiểm tra, sạc và bảo trì. Vui lòng chọn xe hoặc lịch khác.");
         Rental rental = new Rental();
         rental.setCustomer(customer); rental.setVehicle(vehicle); rental.setPickupStation(vehicle.getStation());
         rental.setStartAt(form.getStartAt()); rental.setEndAt(form.getEndAt());
@@ -224,7 +225,8 @@ public class BookingService {
         }
         if (!locked && vehicles.searchAvailable(form.getStationId(), form.getCategoryId(), form.getModelId(),
             form.getStartAt(), form.getEndAt(), now).stream().noneMatch(v -> v.getVehicleId().equals(vehicle.getVehicleId()))) {
-            throw new IllegalArgumentException("Xe không còn phù hợp với lịch đã chọn. Vui lòng tìm lại.");
+            throw new IllegalArgumentException("Xe không còn phù hợp với lịch đã chọn. "
+                + "Hai lượt thuê cùng xe phải cách nhau ít nhất 24 giờ để kiểm tra, sạc và bảo trì. Vui lòng tìm lại.");
         }
         if (locked && !rentals.overdueRentals(vehicle.getVehicleId(), now).isEmpty())
             throw new IllegalArgumentException("Xe đang quá hạn trả và chưa hoàn tất. Vui lòng chọn xe khác hoặc liên hệ trạm.");
@@ -232,7 +234,7 @@ public class BookingService {
         if (days > Integer.MAX_VALUE) throw new IllegalArgumentException("Khoảng thuê vượt khả năng xử lý.");
         BigDecimal rate = pricing.dailyRate(vehicle.getVehicleModel().getModelId(), form.getStartAt().toLocalDate());
         var amounts = RentalQuoteService.amounts(rate, days, percent);
-        return new BookingQuote(form.copy(), vehicle.getVehicleModel().getModelName(), vehicle.getVehicleModel().getImageUrl(),
+        return new BookingQuote(form.copy(), vehicle.getLicensePlate(), vehicle.getVehicleModel().getModelName(), vehicle.getVehicleModel().getImageUrl(),
             vehicle.getVehicleModel().getDescription(), vehicle.getStation().getStationName(), days, rate, percent, amounts, eligibility, now);
     }
 

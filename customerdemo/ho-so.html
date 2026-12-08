@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Tài khoản | E-Vehicle Rental</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<div class="demo-bar"><div class="container"><span>BẢN DEMO:</span><a href="index.html" class="">Trang chủ</a><a href="mau-xe.html" class="">Mẫu xe</a><a href="chi-tiet-xe.html" class="">Chi tiết xe</a><a href="dat-xe.html" class="">Đặt xe & thanh toán</a><a href="don-cua-toi.html" class="">Đơn của tôi</a><a href="ho-so.html" class="active">Hồ sơ & GPLX</a></div></div>
+<header class="site-header">
+  <div class="container">
+    <a class="logo" href="index.html"><span class="logo-mark">EV</span>E-Vehicle Rental</a>
+    <nav class="nav" aria-label="Điều hướng chính"><a href="index.html" class="">Trang chủ</a><a href="mau-xe.html" class="">Mẫu xe</a><a href="index.html#cach-thue" class="">Cách thuê</a><a href="don-cua-toi.html" class="">Đơn của tôi</a></nav>
+    <a class="user-chip" href="ho-so.html"><span class="avatar">MT</span><span class="name">Minh Triết</span></a>
+  </div>
+</header>
+<main>
+<div class="container">
+  <div class="page-head"><h1>Tài khoản</h1><p>Thông tin này được dùng khi nhân viên giao xe cho bạn.</p></div>
+  <div class="account-grid">
+    <nav class="card side-menu" aria-label="Tài khoản">
+      <a class="active" href="#thong-tin">Thông tin cá nhân</a>
+      <a href="#gplx">Giấy phép lái xe <span class="badge badge-green">Đã xác minh</span></a>
+      <a href="don-cua-toi.html">Đơn của tôi</a>
+      <a href="#" style="color:var(--red)">Đăng xuất</a>
+    </nav>
+    <div class="stack">
+      <section class="card card-pad" id="thong-tin">
+        <h2>Thông tin cá nhân</h2>
+        <form class="form-grid" style="margin-top:18px">
+          <div class="field"><label>Họ và tên</label><input class="input" value="Nguyễn Minh Triết"></div>
+          <div class="field"><label>Số điện thoại</label><input class="input" value="0901 234 567"></div>
+          <div class="field"><label>Email đăng nhập</label><input class="input" value="khachhang@example.com" disabled></div>
+          <div class="field"><label>Ngày sinh</label><input class="input" type="date" value="2003-03-30"></div>
+          <div class="field full"><label>Địa chỉ</label><input class="input" value="Quận 7, TP. Hồ Chí Minh"></div>
+          <div class="full" style="display:flex;justify-content:end;gap:10px"><button class="btn btn-outline" type="reset">Hủy</button><button class="btn btn-primary" type="button">Lưu thay đổi</button></div>
+        </form>
+      </section>
+      <section class="card card-pad" id="gplx">
+        <h2>Giấy phép lái xe</h2>
+        <div class="license-status" style="margin-top:16px">
+          <span class="icon">✓</span>
+          <div><strong>GPLX hạng B đã được xác minh</strong><p class="muted small">Số 790123456789 · Hết hạn 30/03/2035 · Xác minh ngày 28/11/2026</p></div>
+        </div>
+        <p class="muted small" style="margin-top:16px">Ví dụ trạng thái khác:</p>
+        <div class="chips" style="margin-top:6px"><span class="badge badge-amber">Đang chờ nhân viên duyệt</span><span class="badge badge-red">Bị từ chối · Ảnh mờ, vui lòng tải lại</span><span class="badge badge-gray">Chưa tải lên</span></div>
+        <div class="form-grid" style="margin-top:20px">
+          <div class="upload">Ảnh mặt trước GPLX<br><span class="small">Kéo thả hoặc bấm để chọn ảnh</span></div>
+          <div class="upload">Ảnh mặt sau GPLX<br><span class="small">JPG, PNG · tối đa 5MB</span></div>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+</main>
+<footer class="site-footer">
+  <div class="container">
+    <span>© 2026 E-Vehicle Rental · Thuê ô tô điện theo ngày</span>
+    <span>Hỗ trợ: 1900 0000 · 7:00–22:00 mỗi ngày</span>
+  </div>
+</footer>
+<script src="demo.js"></script>
+</body>
+</html>

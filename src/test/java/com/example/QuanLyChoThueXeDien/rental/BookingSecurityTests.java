@@ -66,7 +66,7 @@ class BookingSecurityTests {
     @Autowired AdminRentalRepository adminRentals;
     @Autowired VehicleSearchService search;
     MockMvc mvc;
-    @BeforeEach void setup() { reset(service, payments, adminRentals); mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build(); }
+    @BeforeEach void setup() { reset(service, payments, adminRentals, search); mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build(); }
 
     @Test void anonymousMustLoginBeforeConfirmation() throws Exception {
         mvc.perform(get("/bookings/confirm")).andExpect(status().is3xxRedirection()); verifyNoInteractions(service);
@@ -121,7 +121,23 @@ class BookingSecurityTests {
             .andExpect(status().isOk())
             .andExpect(content().string(org.hamcrest.Matchers.containsString("quoteToken")))
             .andExpect(content().string(org.hamcrest.Matchers.containsString("_csrf")))
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("51A-000.01")))
             .andExpect(content().string(org.hamcrest.Matchers.containsString("120.000")));
+    }
+
+    @Test void searchDistinguishesTwoVehiclesOfTheSameModelByPlate() throws Exception {
+        when(search.options()).thenReturn(new com.example.QuanLyChoThueXeDien.search.dtos.SearchOptions(java.util.List.of(),java.util.List.of(),java.util.List.of()));
+        when(search.search(any())).thenReturn(java.util.List.of(
+            new com.example.QuanLyChoThueXeDien.search.dtos.VehicleSearchCard(15,"51K-920.03","BYD ATTO 3",null,"BYD",5,"EV","Trạm A",BigDecimal.TEN,1,BigDecimal.TEN,null),
+            new com.example.QuanLyChoThueXeDien.search.dtos.VehicleSearchCard(16,"51K-920.04","BYD ATTO 3",null,"BYD",5,"EV","Trạm A",BigDecimal.TEN,1,BigDecimal.TEN,null)));
+        mvc.perform(get("/vehicles").param("stationId","1").param("startAt","2030-01-05T10:00:00").param("endAt","2030-01-06T10:00:00"))
+            .andExpect(status().isOk())
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("XE15")))
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("51K-920.03")))
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("XE16")))
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("51K-920.04")))
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("selectVehicleId=15")))
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("selectVehicleId=16")));
     }
     @Test void postIgnoresForgedCustomerAndAmount() throws Exception {
         MockHttpSession session = new MockHttpSession(); BookingQuote quote = quote(selection());
@@ -139,6 +155,7 @@ class BookingSecurityTests {
         var category = new com.example.QuanLyChoThueXeDien.category.entities.VehicleCategory();
         model.updateDetails("Xe X","Brand",5,null,category);
         var vehicle = new com.example.QuanLyChoThueXeDien.vehicle.entities.Vehicle(); vehicle.setVehicleModel(model);
+        vehicle.setVehicleId(7); vehicle.setLicensePlate("51A-000.07");
         var station = new com.example.QuanLyChoThueXeDien.station.entities.Station(); station.setStationName("Trạm A");
         r.setVehicle(vehicle); r.setPickupStation(station); r.setRentalId(8); r.setStatus("PENDING_PAYMENT");
         r.setStartAt(LocalDateTime.now().plusDays(1)); r.setEndAt(r.getStartAt().plusDays(1));
@@ -149,8 +166,10 @@ class BookingSecurityTests {
             .andExpect(content().string(org.hamcrest.Matchers.containsString("data-hold-countdown")))
             .andExpect(content().string(org.hamcrest.Matchers.containsString("action=\"/bookings/8/vnpay\"")))
             .andExpect(content().string(org.hamcrest.Matchers.containsString("Thanh toán qua VNPay")))
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("51A-000.07")))
             .andExpect(content().string(org.hamcrest.Matchers.containsString(PaymentService.rentalInvoice(r).key())));
-        mvc.perform(get("/bookings").with(user("a").roles("CUSTOMER"))).andExpect(status().isOk());
+        mvc.perform(get("/bookings").with(user("a").roles("CUSTOMER"))).andExpect(status().isOk())
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("51A-000.07")));
         r.setStatus("CANCELLED");
         when(refunds.customerView("a",8)).thenReturn(java.util.Map.of("amount",BigDecimal.TEN,"requestAvailable",false));
         mvc.perform(get("/bookings/8").with(user("a").roles("CUSTOMER"))).andExpect(status().isOk())
@@ -164,6 +183,7 @@ class BookingSecurityTests {
         when(payments.getInvoice("a",8,false)).thenReturn(new PaymentInvoice(r,false,java.util.List.of(),BigDecimal.TEN,"snapshot"));
         mvc.perform(get("/bookings/8/invoice").with(user("a").roles("CUSTOMER"))).andExpect(status().isOk())
             .andExpect(content().string(org.hamcrest.Matchers.containsString("snapshot")))
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("51A-000.07")))
             .andExpect(content().string(org.hamcrest.Matchers.containsString("_csrf")));
         var fee = new PaymentFee(1,BigDecimal.TEN,"DAMAGE","Đèn trước","UNPAID");
         when(payments.getInvoice("a",8,true)).thenReturn(new PaymentInvoice(r,true,java.util.List.of(fee),BigDecimal.TEN,"fees"));
@@ -233,7 +253,7 @@ class BookingSecurityTests {
         f.setStartAt(LocalDateTime.of(2030,1,2,8,0)); f.setEndAt(f.getStartAt().plusDays(1)); return f;
     }
     private BookingQuote quote(BookingForm f) {
-        return new BookingQuote(f,"Xe X",null,null,"Trạm A",1,new BigDecimal("120000"),BigDecimal.ZERO,
+        return new BookingQuote(f,"51A-000.01","Xe X",null,null,"Trạm A",1,new BigDecimal("120000"),BigDecimal.ZERO,
             RentalQuoteService.amounts(new BigDecimal("120000"),1,BigDecimal.ZERO),null,LocalDateTime.now());
     }
 }

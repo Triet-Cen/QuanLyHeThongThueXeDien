@@ -14,6 +14,8 @@
     <p th:text="${activeHold ? 'Chờ thanh toán' : (rental.status == 'CANCELLED' ? 'Đã hủy / hết hạn giữ lịch' : rental.status)}"></p>
     <h2 th:text="${rental.vehicle.vehicleModel.modelName}"></h2>
     <dl class="booking-details">
+        <dt>Mã xe</dt><dd th:text="|XE${rental.vehicle.vehicleId}|"></dd>
+        <dt>Biển số</dt><dd th:text="${rental.vehicle.licensePlate}"></dd>
         <dt>Trạm nhận và trả</dt><dd th:text="${rental.pickupStation.stationName}"></dd>
         <dt>Nhận xe</dt><dd th:text="${#temporals.format(rental.startAt,'HH:mm:ss dd/MM/yyyy')}"></dd>
         <dt>Trả xe</dt><dd th:text="${#temporals.format(rental.endAt,'HH:mm:ss dd/MM/yyyy')}"></dd>

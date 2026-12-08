@@ -1,5 +1,6 @@
 package com.example.QuanLyChoThueXeDien.rental.repositories;
 
+import com.example.QuanLyChoThueXeDien.rental.entities.HandoverReport;
 import com.example.QuanLyChoThueXeDien.rental.entities.Rental;
 import org.springframework.data.jpa.repository.*;
 import org.springframework.data.repository.query.Param;
@@ -14,13 +15,16 @@ public interface RentalRepository extends JpaRepository<Rental, Integer> {
     Optional<Rental> findForUpdate(@Param("id") Integer id);
 
 
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("""
-        select r from Rental r where r.vehicle.vehicleId = :vehicleId
-        and r.startAt < :endAt and r.endAt > :startAt
-        and (upper(r.status) in ('BOOKED','RENTED') or
-          (upper(r.status) in ('PENDING_PAYMENT','CHỜ THANH TOÁN') and r.holdExpiresAt > :now))
-        """)
+    // Require 24 hours between rentals in either order; read current holds after locking the vehicle.
+    @Query(value = """
+        select r.* from don_thue_xe r where r.MaXe = :vehicleId
+        and r.ThoiGianNhanDuKien < timestampadd(DAY, 1, :endAt)
+        and timestampadd(DAY, 1, r.ThoiGianTraDuKien) > :startAt
+        and (upper(r.TrangThaiDon) in ('BOOKED','RENTED','COMPLETED') or
+          (upper(r.TrangThaiDon) in ('PENDING_PAYMENT','CHỜ THANH TOÁN') and r.ThoiHanGiuCho > :now))
+        order by r.MaDonThue
+        for update
+        """, nativeQuery = true)
     List<Rental> conflicting(@Param("vehicleId") Integer vehicleId, @Param("startAt") LocalDateTime startAt,
         @Param("endAt") LocalDateTime endAt, @Param("now") LocalDateTime now);
 
@@ -117,4 +121,32 @@ public interface RentalRepository extends JpaRepository<Rental, Integer> {
     List<Integer> findPickupHandoverIds(
             @Param("rentalId") Integer rentalId
     );
+
+
+
+    // Đơn đang thuê thuộc trạm nhận của Staff, sắp theo giờ hẹn trả.
+    @EntityGraph(attributePaths = {
+            "customer", "customer.account", "vehicle", "vehicle.vehicleModel", "pickupStation"
+    })
+    @Query("""
+        select r from Rental r
+        where upper(r.status) = 'RENTED'
+          and r.pickupStation.stationId = :stationId
+          and (
+              :keyword = ''
+              or r.rentalId = :searchedId
+              or locate(lower(:keyword), lower(r.vehicle.licensePlate)) > 0
+              or locate(lower(:keyword), lower(r.customer.fullName)) > 0
+              or locate(:keyword, r.customer.phone) > 0
+          )
+        order by r.endAt asc, r.rentalId asc
+        """)
+    List<Rental> searchReturns(
+            @Param("stationId") Integer stationId,
+            @Param("keyword") String keyword,
+            @Param("searchedId") Integer searchedId
+    );
+
+    @Query("select h from HandoverReport h where h.rental.rentalId = :rentalId")
+    Optional<HandoverReport> findHandover(@Param("rentalId") Integer rentalId);
 }

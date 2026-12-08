@@ -19,7 +19,8 @@ import java.util.stream.Collectors;
 
 /** Cấu hình kết nối và chữ ký dùng chung cho ảnh GPLX và ảnh giao xe. */
 @Component
-public class CloudinaryConnection {
+public class
+CloudinaryConnection {
     private final String apiKey;
     private final String apiSecret;
     private final boolean configured;

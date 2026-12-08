@@ -57,7 +57,7 @@ class BookingServiceTests {
     }
 
     BookingQuote accepted(BigDecimal rate) {
-        return new BookingQuote(form.copy(), "Xe X", null, null, "Trạm A", 1, rate, BigDecimal.ZERO,
+        return new BookingQuote(form.copy(), "51A-000.01", "Xe X", null, null, "Trạm A", 1, rate, BigDecimal.ZERO,
             RentalQuoteService.amounts(rate, 1, BigDecimal.ZERO), null, now);
     }
 
@@ -76,7 +76,8 @@ class BookingServiceTests {
 
     @Test void scheduleConflictIsRejectedEvenWithValidQuote() {
         when(rentals.conflicting(eq(1), any(), any(), any())).thenReturn(List.of(new Rental()));
-        assertThrows(IllegalArgumentException.class, () -> service.create("a", accepted(new BigDecimal("1200000"))));
+        var error = assertThrows(IllegalArgumentException.class, () -> service.create("a", accepted(new BigDecimal("1200000"))));
+        assertTrue(error.getMessage().contains("giữ chỗ chờ thanh toán"));
         verify(rentals, never()).saveAndFlush(any());
     }
 

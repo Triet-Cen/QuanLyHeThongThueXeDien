@@ -6,6 +6,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
 import java.util.Optional;
+
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import java.time.LocalDateTime;
@@ -51,10 +53,10 @@ public interface VehicleRepository extends JpaRepository< Vehicle, Integer> {
       and not exists (
           select r.rentalId from Rental r
           where r.vehicle.vehicleId = v.vehicleId
-            and r.startAt < :endAt
-            and r.endAt > :startAt
+            and r.startAt < timestampadd(DAY, 1, :endAt)
+            and timestampadd(DAY, 1, r.endAt) > :startAt
             and (
-                upper(r.status) in ('BOOKED', 'RENTED')
+                upper(r.status) in ('BOOKED', 'RENTED', 'COMPLETED')
                 or (
                     upper(r.status) in (
                         'PENDING_PAYMENT', 'CHỜ THANH TOÁN'
@@ -62,8 +64,7 @@ public interface VehicleRepository extends JpaRepository< Vehicle, Integer> {
                     and r.holdExpiresAt > :now
                 )
             )
-      ) /*đoạn này nếu không thời gian mà customer nhập vô
-           bị chồng lấn với xe đã có đơn thuê ở thời điểm đó thì nó sẽ không lấy ra*/
+      ) /*Hai lượt thuê cùng xe phải cách nhau ít nhất 24 giờ để kiểm tra, sạc và bảo trì.*/
 
       and not exists (
           select overdue.rentalId from Rental overdue
@@ -98,4 +99,17 @@ public interface VehicleRepository extends JpaRepository< Vehicle, Integer> {
             @Param("vehicleId") Integer vehicleId
     );
 
+
+    // Mở phiếu bảo trì khi xe trả về hư hỏng hoặc pin dưới 80%; incidentId null khi chỉ do pin.
+    @Modifying
+    @Query(value = """
+        insert into bao_tri_xe(MaXe, MaSuCo, LyDoBaoTri, NgayBatDau, TrangThaiBaoTri)
+        values (:vehicleId, :incidentId, :reason, :startAt, 'PENDING')
+        """, nativeQuery = true)
+    void openMaintenance(
+            @Param("vehicleId") Integer vehicleId,
+            @Param("incidentId") Integer incidentId,
+            @Param("reason") String reason,
+            @Param("startAt") LocalDateTime startAt
+    );
  }

@@ -9,6 +9,7 @@
     <h1>Đơn thuê của tôi</h1><p th:if="${#lists.isEmpty(rentals)}">Bạn chưa có đơn thuê xe.</p>
     <article class="booking-list-item" th:each="rental : ${rentals}">
         <h2 th:text="|#${rental.rentalId} · ${rental.vehicle.vehicleModel.modelName}|"></h2>
+        <p th:text="|Mã xe: XE${rental.vehicle.vehicleId} · Biển số: ${rental.vehicle.licensePlate}|"></p>
         <p th:text="|${#temporals.format(rental.startAt,'HH:mm dd/MM/yyyy')} → ${#temporals.format(rental.endAt,'HH:mm dd/MM/yyyy')}|"></p>
         <p th:text="${rental.isPending() ? 'Chờ thanh toán — mở chi tiết để kiểm tra hạn' : (rental.status == 'CANCELLED' ? 'Đã hủy / hết hạn' : rental.status)}"></p>
         <a class="btn-ghost" th:href="@{/bookings/{id}(id=${rental.rentalId})}">Xem đơn</a>

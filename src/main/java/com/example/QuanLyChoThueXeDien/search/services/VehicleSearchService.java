@@ -112,6 +112,7 @@ public class VehicleSearchService {
 
             return new VehicleSearchCard(
                     vehicle.getVehicleId(),
+                    vehicle.getLicensePlate(),
                     vehicleModel.getModelName(),
                     vehicleModel.getImageUrl(),
                     vehicleModel.getBrand(),

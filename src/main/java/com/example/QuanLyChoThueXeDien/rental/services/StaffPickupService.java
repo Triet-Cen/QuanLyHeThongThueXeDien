@@ -102,7 +102,7 @@ public class StaffPickupService {
         Account staff = requireStaff(staffEmail);
         form.validate();
         LicenseVerifier deliveringStaff = staffProfiles.findByAccount_Email(staffEmail)
-                .orElseThrow(() -> new IllegalArgumentException("Tài khoản chưa có hồ sơ nhân viên trong bảng nhan_vien."));
+                .orElseThrow(() -> new IllegalArgumentException("Tài khoản chưa có hồ sơ nhân viên."));
         LockedPickup pickup = lockPickup(rentalId);
 
         Rental rental = pickup.rental();

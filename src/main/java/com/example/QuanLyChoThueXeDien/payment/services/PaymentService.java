@@ -58,6 +58,33 @@ public class PaymentService {
         return new PaymentInvoice(r,fees,lines,amount,buildInvoiceKey(r.getRentalId(),fees,amount,lines));
     }
 
+    // Khóa cầm tay cho Staff gửi lại khi thu tiền mặt; tính từ danh sách phí đã đọc, KHÔNG FOR UPDATE
+    // (detail chạy trong transaction read-only). recordCashFee kiểm lại key này dưới khóa ghi.
+    public static String feeInvoiceKey(int rentalId, List<PaymentFee> fees) {
+        BigDecimal amount = fees.stream().filter(PaymentFee::unpaid)
+                .map(PaymentFee::amount).reduce(BigDecimal.ZERO, BigDecimal::add)
+                .setScale(0, RoundingMode.HALF_UP);
+        return buildInvoiceKey(rentalId, true, amount, fees);
+    }
+
+    // Staff thu tiền mặt: khóa đúng thứ tự IPN, đánh dấu đúng danh sách phí đã thu, ghi lịch sử.
+    @Transactional
+    public BigDecimal recordCashFee(int rentalId, String acceptedKey, int staffAccountId) {
+        Rental rental = bookings.lockForPaymentNotification(rentalId);
+        payments.lockReceiptProcessing();
+        PaymentInvoice invoice = buildInvoice(rental, true);
+        if (invoice.amount().signum() <= 0)
+            throw new IllegalArgumentException("Đơn không còn phí chưa thanh toán.");
+        if (!invoice.key().equals(acceptedKey))
+            throw new IllegalArgumentException("Khoản phí đã thay đổi. Vui lòng tải lại.");
+
+        LocalDateTime now = clock.now();
+        int receiptId = payments.saveCashReceipt(rentalId, invoice.amount(), now);
+        for (PaymentFee fee : invoice.lines()) if (fee.unpaid()) payments.markFeePaid(rentalId, fee.id());
+        payments.recordCashHistory(rentalId, receiptId, staffAccountId, now);
+        return invoice.amount();
+    }
+
     public static PaymentInvoice rentalInvoice(Rental rental) {
         BigDecimal amount = rental.getTotalAmount().setScale(0,RoundingMode.HALF_UP);
         return new PaymentInvoice(rental,false,List.of(),amount,buildInvoiceKey(rental.getRentalId(),false,amount,List.of()));
@@ -81,6 +108,13 @@ public class PaymentService {
         PaymentInvoice invoice = getInvoice(email,id,fees);
         if (!invoice.key().equals(accepted)) throw new IllegalArgumentException("Hóa đơn đã thay đổi. Vui lòng xem lại.");
         if (invoice.amount().signum() <= 0) throw new IllegalArgumentException("Không có khoản tiền cần thanh toán.");
+        if (!fees) {
+            Rental rental = invoice.rental();
+            if (rentals.conflicting(rental.getVehicle().getVehicleId(),rental.getStartAt(),rental.getEndAt(),clock.now())
+                    .stream().anyMatch(other -> !other.getRentalId().equals(rental.getRentalId())))
+                throw new IllegalArgumentException("Xe đang có đơn khác giữ chỗ hoặc đã đặt trùng lịch. "
+                    + "Hai lượt thuê cùng xe phải cách nhau ít nhất 24 giờ. Chưa thể thanh toán; vui lòng chọn xe hoặc lịch khác.");
+        }
         LocalDateTime now = clock.now().withNano(0);
         var expires = (fees ? gateway.getFeePaymentDeadline(now) : invoice.rental().getHoldExpiresAt()).withNano(0);
         if (!now.isBefore(expires)) throw new IllegalArgumentException("Đã hết thời hạn thanh toán.");
@@ -161,7 +195,7 @@ public class PaymentService {
             if (selected.isEmpty() || total.compareTo(a.amount()) != 0 ||
                 !a.invoice().equals(buildInvoiceKey(a.rental(),true,total,current))) return "REVIEW_FEE_CHANGED";
             if (!clock.now().isBefore(a.expires())) return "REVIEW_EXPIRED_ATTEMPT";
-            for (PaymentFee fee : selected) payments.markFeePaid(a,fee);
+            for (PaymentFee fee : selected) payments.markFeePaid(a.rental(),fee.id());
         } else return "REVIEW_KIND";
         var now = clock.now();
         payments.updateAttemptStatus(a,event,"SUCCESS",now);

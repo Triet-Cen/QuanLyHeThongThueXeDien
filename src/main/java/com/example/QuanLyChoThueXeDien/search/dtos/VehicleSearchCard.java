@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 
 public record VehicleSearchCard(
         Integer vehicleId,
+        String licensePlate,
         String modelName,
         String imageUrl,
         String brand,

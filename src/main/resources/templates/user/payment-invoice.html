@@ -6,6 +6,7 @@
 <h1 th:text="|${invoice.fees ? 'Hóa đơn phí phát sinh' : 'Hóa đơn tiền thuê'} · Đơn #${r.rentalId}|"></h1>
 <p role="alert" th:if="${errorMessage}" th:text="${errorMessage}"></p>
 <p th:text="|${r.vehicle.vehicleModel.modelName} · ${r.pickupStation.stationName}|"></p>
+<p th:text="|Mã xe: XE${r.vehicle.vehicleId} · Biển số: ${r.vehicle.licensePlate}|"></p>
 <p th:text="|${#temporals.format(r.startAt,'HH:mm dd/MM/yyyy')} → ${#temporals.format(r.endAt,'HH:mm dd/MM/yyyy')}|"></p>
 <dl class="booking-details" th:unless="${invoice.fees}">
 <dt>Số ngày thuê</dt><dd th:text="${r.rentalDays}"></dd>

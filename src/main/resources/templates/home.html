@@ -65,7 +65,7 @@
                 <p class="home-eyebrow">Lên kế hoạch chuyến đi</p>
                 <h2 id="search-title">Tìm xe cho chuyến đi</h2>
             </div>
-            <p class="home-section-description">Chọn trạm và thời gian để kiểm tra xe còn lịch. Các mục có dấu * là bắt buộc.</p>
+            <p class="home-section-description">Chọn trạm và thời gian để kiểm tra xe còn lịch. Hai lượt thuê cùng xe phải cách nhau ít nhất 24 giờ để kiểm tra, sạc và bảo trì. Các mục có dấu * là bắt buộc.</p>
         </div>
 
         <form class="vehicle-search-form" method="get" th:action="@{/vehicles#vehicle-search}" th:object="${searchForm}">
@@ -180,6 +180,7 @@
                 <div class="vehicle-info">
                     <p class="search-category" th:text="${result.categoryName}"></p>
                     <h3 th:text="${result.modelName}"></h3>
+                    <p th:text="|Mã xe: XE${result.vehicleId} · Biển số: ${result.licensePlate}|"></p>
                     <p class="muted" th:text="|${result.brand} · ${result.seatCount} chỗ|"></p>
                     <p class="search-card-station"><span>Trạm nhận</span><strong th:text="${result.stationName}"></strong></p>
                     <div class="home-card-price search-quote">

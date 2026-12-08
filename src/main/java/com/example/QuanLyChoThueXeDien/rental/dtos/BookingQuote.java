@@ -4,7 +4,7 @@ import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import com.example.QuanLyChoThueXeDien.pricing.services.RentalQuoteService.Amounts;
 
-public record BookingQuote(BookingForm selection, String modelName, String imageUrl, String description,
+public record BookingQuote(BookingForm selection, String licensePlate, String modelName, String imageUrl, String description,
     String stationName, long days, BigDecimal dailyRate, BigDecimal discountPercent, Amounts amounts,
     String eligibilityError, LocalDateTime quotedAt) {
     public boolean samePrice(BookingQuote other) {

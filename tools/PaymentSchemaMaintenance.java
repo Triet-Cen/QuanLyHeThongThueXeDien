@@ -6,7 +6,7 @@ import java.io.*;
 
 /** Local maintenance tool. Reads credentials from .env without printing them. */
 class PaymentSchemaMaintenance {
-    static final List<String> EXTRA = List.of("txn_ref","request_key","invoice_key","merchant","currency","created_at","expires_at","PhuongThucThanhToan");
+    static final List<String> EXTRA = List.of("txn_ref","request_key","invoice_key","merchant","currency","created_at","expires_at");
     static final List<String> TABLES = List.of("payment_receipt","payment_review_note","payment_fee_snapshot","payment_allocation","payment_ipn");
     static String id(String name) { return "`"+name.replace("`","``")+"`"; }
     static boolean table(Connection c,String name) throws Exception {
@@ -56,7 +56,7 @@ class PaymentSchemaMaintenance {
     }
     static void migrate(Connection c) throws Exception {
         var cols=columns(c);
-        var originals=List.of("MaGD","MaDonThue","LoaiThanhToan","MaGiaoDichVNPAYhoacSEPay","SoTien","ThoiGianGiaoDich","TrangThaiGD");
+        var originals=List.of("MaGD","MaDonThue","LoaiThanhToan","MaGiaoDichVNPAYhoacSEPay","SoTien","ThoiGianGiaoDich","TrangThaiGD","PhuongThucThanhToan");
         if(!cols.containsAll(originals))throw new IllegalStateException("Original columns are missing");
         for(String col:cols)if(!originals.contains(col)&&!EXTRA.contains(col))throw new IllegalStateException("Unexpected column: "+col);
         c.setAutoCommit(false);
@@ -94,8 +94,8 @@ class PaymentSchemaMaintenance {
         }
         if(indexes.contains("payment_request"))run(c,"ALTER TABLE giao_dich_thanh_toan DROP INDEX payment_request");
         for(String col:EXTRA)if(cols.contains(col))run(c,"ALTER TABLE giao_dich_thanh_toan DROP COLUMN "+id(col));
-        if(!columns(c).equals(originals))throw new IllegalStateException("Final schema is not the expected seven columns");
-        System.out.println("Verified: exactly seven original payment columns; five auxiliary tables removed.");
+        if(!columns(c).equals(originals))throw new IllegalStateException("Final schema is not the expected eight columns");
+        System.out.println("Verified: exactly eight payment columns (incl. PhuongThucThanhToan); five auxiliary tables removed.");
     }
     public static void main(String[] args) throws Exception {
         var env=new Properties();try(var reader=Files.newBufferedReader(Path.of(".env"))){env.load(reader);}

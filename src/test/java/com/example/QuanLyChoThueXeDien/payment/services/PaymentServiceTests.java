@@ -95,6 +95,34 @@ class PaymentServiceTests {
         verifyNoInteractions(db,gateway,em);
     }
 
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"PENDING_PAYMENT", "BOOKED", "RENTED"})
+    void anotherOrdersHoldOrBookingBlocksGatewayRedirect(String status) {
+        String key = service.getInvoice("owner",1,false).key();
+        Rental other = new Rental(); other.setRentalId(2); other.setStatus(status);
+        other.setHoldExpiresAt(expiry);
+        when(rentals.conflicting(2,rental.getStartAt(),rental.getEndAt(),now)).thenReturn(List.of(rental,other));
+
+        var error = assertThrows(IllegalArgumentException.class,
+            () -> service.startPayment("owner",1,false,key,"::1"));
+
+        assertTrue(error.getMessage().contains("giữ chỗ"));
+        verify(db,never()).saveAttempt(anyInt(),anyString(),any(),any());
+        verifyNoInteractions(gateway);
+    }
+
+    @Test void ownHoldDoesNotBlockPaymentOrExtendItsDeadline() {
+        String key = service.getInvoice("owner",1,false).key();
+        when(rentals.conflicting(2,rental.getStartAt(),rental.getEndAt(),now)).thenReturn(List.of(rental));
+        when(db.saveAttempt(1,"RENTAL",new BigDecimal("10000"),now)).thenReturn(3);
+        String expected = new PaymentReference(3,expiry,key).encode();
+        when(gateway.buildPaymentUrl(expected,new BigDecimal("10000"),now,expiry,"::1"))
+            .thenReturn("https://gateway.invalid/pay");
+
+        assertEquals("https://gateway.invalid/pay",service.startPayment("owner",1,false,key,"::1"));
+        assertEquals(expiry,rental.getHoldExpiresAt());
+    }
+
     @Test void changedInvoiceAndZeroAmountCannotStart() {
         assertThrows(IllegalArgumentException.class,()->service.startPayment("owner",1,false,"forged","::1"));
         rental.setTotalAmount(BigDecimal.ZERO);
@@ -173,7 +201,7 @@ class PaymentServiceTests {
 
     @Test void unchangedFeesArePaidWithoutSnapshotTable() {
         var a=attempt("EXTRA_FEE","PENDING");var e=event(amount,"00");rental.setHoldExpiresAt(now.minusDays(3));
-        assertEquals("00",service.handleIpn(payload));verify(db).markFeePaid(a,fee);
+        assertEquals("00",service.handleIpn(payload));verify(db).markFeePaid(a.rental(),fee.id());
         verify(db).updateAttemptStatus(a,e,"SUCCESS",now);assertEquals("RENTED",rental.getStatus());
     }
 
@@ -183,13 +211,13 @@ class PaymentServiceTests {
         service.handleIpn(payload);verify(db).recordReview(a,e,"REVIEW_FEE_CHANGED",now);
         when(db.findRentalFees(1)).thenReturn(List.of(fee,new PaymentFee(9,BigDecimal.TEN,"LATE","Trả trễ","UNPAID")));
         service.handleIpn(payload);verify(db,times(2)).recordReview(a,e,"REVIEW_FEE_CHANGED",now);
-        verify(db,never()).markFeePaid(any(),any());
+        verify(db,never()).markFeePaid(anyInt(),anyInt());
     }
 
     @Test void expiredFeeAttemptRequiresReview() {
         var a=attempt("EXTRA_FEE","PENDING");var e=event(amount,"00");when(clock.now()).thenReturn(expiry);
         service.handleIpn(payload);verify(db).recordReview(a,e,"REVIEW_EXPIRED_ATTEMPT",expiry);
-        verify(db,never()).markFeePaid(any(),any());
+        verify(db,never()).markFeePaid(anyInt(),anyInt());
     }
 
     @Test void returnRequiresOwnerAndAuthenticPayload() {
@@ -205,5 +233,24 @@ class PaymentServiceTests {
         when(db.findAttemptByRef(ref)).thenReturn(Optional.of(a));var e=event(amount,"00");
         assertEquals("00",service.handleIpn(payload));verify(db).recordReview(a,e,"REVIEW_LEGACY_ATTEMPT",now);
         assertTrue(rental.isPending());
+    }
+
+    @Test void cashFeeKeyFromDisplayMatchesRecordAndPaysFees() {
+        rental.setStatus("RENTED"); when(db.hasReturnReport(1)).thenReturn(true);
+        when(db.findRentalFees(1)).thenReturn(List.of(fee));
+        when(db.saveCashReceipt(1,new BigDecimal("10000"),now)).thenReturn(99);
+        // Key hiển thị (không FOR UPDATE) phải khớp key recordCashFee kiểm dưới khóa.
+        String key = PaymentService.feeInvoiceKey(1, List.of(fee));
+        assertEquals(new BigDecimal("10000"), service.recordCashFee(1, key, 7));
+        verify(db).markFeePaid(1,4);
+        verify(db).recordCashHistory(1,99,7,now);
+    }
+
+    @Test void cashFeeWithStaleKeyIsRejected() {
+        rental.setStatus("RENTED"); when(db.hasReturnReport(1)).thenReturn(true);
+        when(db.findRentalFees(1)).thenReturn(List.of(fee));
+        assertThrows(IllegalArgumentException.class, () -> service.recordCashFee(1, "sai-key", 7));
+        verify(db,never()).saveCashReceipt(anyInt(),any(),any());
+        verify(db,never()).markFeePaid(anyInt(),anyInt());
     }
 }

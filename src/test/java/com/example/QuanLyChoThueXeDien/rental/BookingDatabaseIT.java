@@ -150,11 +150,37 @@ class BookingDatabaseIT {
         f.setStartAt(begin); f.setEndAt(begin.plusDays(1)); return f;
     }
 
-    @Test void adjacentScheduleCanBookWhileFirstPendingIsStillHeld() {
-        BookingForm a = form(fixture.x(),start); int first = service.create(fixture.a(),service.quote(fixture.a(),a));
-        BookingForm b = form(fixture.x(),a.getEndAt()); int second = service.create(fixture.b(),service.quote(fixture.b(),b));
-        assertNotEquals(first,second); assertTrue(service.view(fixture.a(),first).isPending());
-        assertEquals(2, count("select count(r) from Rental r where r.vehicle.vehicleId = " + fixture.x()));
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({"0,false", "86399,false", "86400,true", "86401,true"})
+    void nextRentalRequiresFullDayAfterReturn(long gapSeconds,boolean allowed) {
+        BookingForm a = form(fixture.x(),start);
+        BookingForm b = form(fixture.x(),a.getEndAt().plusSeconds(gapSeconds));
+        BookingQuote staleQuote = service.quote(fixture.b(),b);
+        int first = service.create(fixture.a(),service.quote(fixture.a(),a));
+        if (allowed) {
+            assertDoesNotThrow(() -> service.quote(fixture.b(),b));
+            assertNotEquals(first,service.create(fixture.b(),staleQuote));
+        } else {
+            assertThrows(IllegalArgumentException.class,() -> service.quote(fixture.b(),b));
+            assertThrows(IllegalArgumentException.class,() -> service.create(fixture.b(),staleQuote));
+            assertEquals(1,count("select count(r) from Rental r where r.vehicle.vehicleId = " + fixture.x()));
+        }
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({"0,false", "86399,false", "86400,true"})
+    void bookingEarlierScheduleAlsoNeedsFullDayBeforeExistingPickup(long gapSeconds,boolean allowed) {
+        BookingForm later = form(fixture.x(),start.plusDays(4));
+        BookingForm earlier = form(fixture.x(),later.getStartAt().minusSeconds(gapSeconds).minusDays(1));
+        BookingQuote staleQuote = service.quote(fixture.b(),earlier);
+        service.create(fixture.a(),service.quote(fixture.a(),later));
+        if (allowed) {
+            assertDoesNotThrow(() -> service.quote(fixture.b(),earlier));
+            assertDoesNotThrow(() -> service.create(fixture.b(),staleQuote));
+        } else {
+            assertThrows(IllegalArgumentException.class,() -> service.quote(fixture.b(),earlier));
+            assertThrows(IllegalArgumentException.class,() -> service.create(fixture.b(),staleQuote));
+        }
     }
     @Test void competingTransactionsForSameScheduleCommitExactlyOneOrder() throws Exception {
         BookingForm f = form(fixture.x(),start);
@@ -162,6 +188,25 @@ class BookingDatabaseIT {
         List<Object> results = race(() -> service.create(fixture.a(),a), () -> service.create(fixture.b(),b));
         assertEquals(1,results.stream().filter(Integer.class::isInstance).count());
         assertEquals(1,count("select count(r) from Rental r where r.vehicle.vehicleId = " + fixture.x()));
+    }
+
+    @Test void pendingHoldBlocksSearchAndStaleQuoteUntilExactDeadline() {
+        BookingForm selection = form(fixture.x(),start);
+        BookingQuote firstQuote = service.quote(fixture.a(),selection);
+        BookingQuote secondQuote = service.quote(fixture.b(),selection);
+        int first = service.create(fixture.a(),firstQuote);
+
+        assertThrows(IllegalArgumentException.class,() -> service.quote(fixture.b(),selection));
+        assertThrows(IllegalArgumentException.class,() -> service.create(fixture.b(),secondQuote));
+        assertTrue(service.view(fixture.a(),first).hasActiveHold(new RentalClock(clock).now()));
+        assertEquals(1,count("select count(r) from Rental r where r.vehicle.vehicleId = " + fixture.x()));
+
+        clock.instant.updateAndGet(i -> i.plusSeconds(899));
+        assertThrows(IllegalArgumentException.class,() -> service.create(fixture.b(),secondQuote));
+        clock.instant.updateAndGet(i -> i.plusSeconds(1));
+        int second = service.create(fixture.b(),secondQuote);
+        assertNotEquals(first,second);
+        assertTrue(service.view(fixture.b(),second).hasActiveHold(new RentalClock(clock).now()));
     }
     @Test void duplicateServiceCallsCannotCreateTwoOrdersForSameSchedule() throws Exception {
         BookingQuote quote = service.quote(fixture.a(),form(fixture.x(),start));
@@ -200,7 +245,7 @@ class BookingDatabaseIT {
     }
     long count(String jpql) { return tx.execute(s -> em.createQuery(jpql,Long.class).getSingleResult()); }
 
-    // These cases run on the original seven-column payment schema.
+    // These cases run on the payment schema with the PhuongThucThanhToan column (eight columns), no auxiliary tables.
     @Nested class PaymentRaces {
         @Autowired PaymentService payments;
         @Autowired JdbcTemplate db;
@@ -239,7 +284,7 @@ class BookingDatabaseIT {
         }
 
         @Test void originalPaymentSchemaHasNoExtraColumnsTablesOrRequestIndex() {
-            assertEquals(7,db.queryForObject("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='giao_dich_thanh_toan'",Integer.class));
+            assertEquals(8,db.queryForObject("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema=DATABASE() AND table_name='giao_dich_thanh_toan'",Integer.class));
             assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema=DATABASE() AND table_name IN ('payment_ipn','payment_receipt','payment_allocation','payment_fee_snapshot','payment_review_note')",Integer.class));
             assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM information_schema.statistics WHERE table_schema=DATABASE() AND table_name='giao_dich_thanh_toan' AND index_name='payment_request'",Integer.class));
         }

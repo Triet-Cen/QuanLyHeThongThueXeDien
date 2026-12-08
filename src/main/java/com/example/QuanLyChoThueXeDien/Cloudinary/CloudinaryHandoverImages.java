@@ -32,7 +32,11 @@ public class CloudinaryHandoverImages {
 
     /** Upload sẽ tự tạo handover-images/don-{mã đơn}; trả ID để dọn ảnh nếu lưu đơn lỗi. */
     public List<String> uploadImages(Integer rentalId, List<MultipartFile> files) {
-        String folder = folderForRental(rentalId);
+        return uploadToFolder(folderForRental(rentalId), files);
+    }
+
+    /** Dùng chung cho ảnh giao xe và ảnh trả xe; folder do server tạo từ mã đơn, không lấy từ client. */
+    List<String> uploadToFolder(String folder, List<MultipartFile> files) {
         var images = validateImages(files);
         if (images.isEmpty()) {
             return List.of();
@@ -69,15 +73,15 @@ public class CloudinaryHandoverImages {
             // Chỉ log mã HTTP hoặc loại lỗi, không log request chứa thông tin xác thực.
             if (exception instanceof RestClientResponseException response) {
                 int status = response.getStatusCode().value();
-                logger.warn("Không thể upload ảnh giao xe của đơn {} (Cloudinary HTTP {})", rentalId, status);
+                logger.warn("Không thể upload ảnh vào {} (Cloudinary HTTP {})", folder, status);
                 if (status == 403) {
                     throw new IllegalArgumentException("Cloudinary từ chối upload ảnh (HTTP 403). "
-                            + "Vui lòng cấp cho API key quyền tạo/upload ảnh và tạo thư mục con trong handover-images.");
+                            + "Vui lòng cấp cho API key quyền tạo/upload ảnh và tạo thư mục con trong " + folder + ".");
                 }
             } else {
-                logger.warn("Không thể upload ảnh giao xe của đơn {} ({})", rentalId, exception.getClass().getSimpleName());
+                logger.warn("Không thể upload ảnh vào {} ({})", folder, exception.getClass().getSimpleName());
             }
-            throw new IllegalArgumentException("Không tải được ảnh giao xe. Vui lòng thử lại.");
+            throw new IllegalArgumentException("Không tải được ảnh. Vui lòng thử lại.");
         }
     }
 
@@ -91,7 +95,7 @@ public class CloudinaryHandoverImages {
                 && !(file.isEmpty() && (file.getOriginalFilename() == null || file.getOriginalFilename().isBlank())))
                 .toList();
         if (selected.size() > MAX_IMAGES) {
-            throw new IllegalArgumentException("Mỗi lần giao xe tối đa " + MAX_IMAGES + " ảnh.");
+            throw new IllegalArgumentException("Mỗi biên bản tối đa " + MAX_IMAGES + " ảnh.");
         }
         List<ImageFile> images = new ArrayList<>();
         for (MultipartFile file : selected) {
@@ -121,7 +125,7 @@ public class CloudinaryHandoverImages {
                     }
                 }
             } catch (IOException exception) {
-                throw new IllegalArgumentException("Không đọc được ảnh giao xe. Vui lòng chọn lại ảnh.");
+                throw new IllegalArgumentException("Không đọc được ảnh. Vui lòng chọn lại ảnh.");
             }
         }
         return images;
