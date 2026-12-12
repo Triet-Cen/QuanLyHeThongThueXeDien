@@ -72,6 +72,14 @@ public class VehicleService {
                 .orElseThrow(() -> new IllegalArgumentException(
                         "Trạm xe đã ẩn hoặc không tồn tại."));
 
+        // Pin của xe đang bảo trì chỉ đổi qua bước hoàn tất phiếu bảo trì.
+        if (id != null && "Maintenance".equalsIgnoreCase(vehicle.getVehicleStatus())
+                && (form.getBatteryLevel() == null || vehicle.getBatteryLevel() == null
+                    || form.getBatteryLevel().compareTo(vehicle.getBatteryLevel()) != 0)) {
+            throw new IllegalArgumentException(
+                    "Xe đang bảo trì: mức pin chỉ cập nhật khi hoàn tất phiếu bảo trì.");
+        }
+
         String plate = form.getLicensePlate().strip();
 
         if (vehicleRepository.findByLicensePlate(plate)

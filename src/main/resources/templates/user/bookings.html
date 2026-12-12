@@ -1,17 +1,80 @@
 <!DOCTYPE html>
-<html lang="vi" xmlns:th="http://www.thymeleaf.org">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Đơn của tôi | E-Vehicle Rental</title>
-    <link rel="stylesheet" th:href="@{/css/customer.css}"><link rel="stylesheet" th:href="@{/css/home.css}"><link rel="stylesheet" th:href="@{/css/booking.css}">
-</head><body class="customer-page home-page booking-page">
-<nav class="customer-navbar"><a class="brand-link" th:href="@{/home}">E-Vehicle Rental</a><a th:href="@{/profile}" th:text="${email}"></a></nav>
-<main class="customer-container home-container"><section class="glass-card vehicle-section">
-    <h1>Đơn thuê của tôi</h1><p th:if="${#lists.isEmpty(rentals)}">Bạn chưa có đơn thuê xe.</p>
-    <article class="booking-list-item" th:each="rental : ${rentals}">
-        <h2 th:text="|#${rental.rentalId} · ${rental.vehicle.vehicleModel.modelName}|"></h2>
-        <p th:text="|Mã xe: XE${rental.vehicle.vehicleId} · Biển số: ${rental.vehicle.licensePlate}|"></p>
-        <p th:text="|${#temporals.format(rental.startAt,'HH:mm dd/MM/yyyy')} → ${#temporals.format(rental.endAt,'HH:mm dd/MM/yyyy')}|"></p>
-        <p th:text="${rental.isPending() ? 'Chờ thanh toán — mở chi tiết để kiểm tra hạn' : (rental.status == 'CANCELLED' ? 'Đã hủy / hết hạn' : rental.status)}"></p>
-        <a class="btn-ghost" th:href="@{/bookings/{id}(id=${rental.rentalId})}">Xem đơn</a>
-    </article><p><a class="btn-ghost" th:href="@{/home#vehicle-search}">Tìm xe</a></p>
-</section></main></body></html>
+    <link rel="stylesheet" th:href="@{/css/customer-v2.css}">
+</head>
+<body>
+<nav th:replace="~{home :: customer-navigation(null, false)}"></nav>
+
+<main>
+<div class="container container-narrow">
+    <div class="page-head">
+        <h1>Đơn của tôi</h1>
+        <p>Theo dõi lịch thuê, thanh toán và trạng thái từng đơn.</p>
+    </div>
+
+    <div class="card empty" th:if="${#lists.isEmpty(rentals)}">
+        <p>Bạn chưa có đơn thuê xe nào.</p>
+        <p class="empty-action"><a class="btn btn-primary" th:href="@{/home#vehicle-search}">Tìm xe</a></p>
+    </div>
+
+    <th:block th:unless="${#lists.isEmpty(rentals)}">
+        <div class="tabs" data-tabs="#bookings" role="tablist" aria-label="Lọc đơn theo trạng thái">
+            <button type="button" class="tab active" data-value="all">Tất cả<span class="count"></span></button>
+            <button type="button" class="tab" data-value="pending">Chờ thanh toán<span class="count"></span></button>
+            <button type="button" class="tab" data-value="booked">Sắp tới<span class="count"></span></button>
+            <button type="button" class="tab" data-value="rented">Đang thuê<span class="count"></span></button>
+            <button type="button" class="tab" data-value="done">Hoàn tất<span class="count"></span></button>
+            <button type="button" class="tab" data-value="cancelled">Đã hủy<span class="count"></span></button>
+        </div>
+
+        <div id="bookings">
+            <article class="card booking" th:each="rental : ${rentals}"
+                     th:with="vm=${rental.vehicle.vehicleModel}, status=${rental.status == null ? '' : #strings.toUpperCase(rental.status)}">
+                <div class="car-img">
+                    <img th:if="${!#strings.isEmpty(vm.imageUrl)}" th:src="@{${vm.imageUrl}}" alt="" loading="lazy">
+                    <span class="placeholder" th:if="${#strings.isEmpty(vm.imageUrl)}">Chưa có ảnh</span>
+                </div>
+                <div>
+                    <div class="booking-title">
+                        <h3 th:text="${vm.modelName}">Mẫu xe</h3>
+                        <th:block th:replace="~{user/fragment/status-badge :: rentalStatus(${rental}, ${rental.hasActiveHold(now)})}"></th:block>
+                    </div>
+                    <div class="booking-meta">
+                        <span th:text="|Đơn #${rental.rentalId}|"></span>
+                        <span th:text="${rental.vehicle.licensePlate}"></span>
+                        <span th:text="${rental.pickupStation.stationName}"></span>
+                    </div>
+                    <div class="booking-meta">
+                        <span th:text="|${#temporals.format(rental.startAt, 'HH:mm dd/MM/yyyy')} → ${#temporals.format(rental.endAt, 'HH:mm dd/MM/yyyy')}|"></span>
+                        <strong class="booking-total" th:if="${rental.totalAmount != null}"
+                                th:text="|${#numbers.formatDecimal(rental.totalAmount, 1, 'POINT', 0, 'COMMA')}đ|"></strong>
+                    </div>
+                </div>
+                <div class="booking-actions" th:with="detail=@{/bookings/{id}(id=${rental.rentalId})}">
+                    <th:block th:if="${rental.hasActiveHold(now)}">
+                        <a class="btn btn-primary btn-sm" th:href="${detail}">Thanh toán</a>
+                        <span class="muted small" th:text="|Còn hạn đến ${#temporals.format(rental.holdExpiresAt, 'HH:mm')}|"></span>
+                    </th:block>
+                    <th:block th:unless="${rental.hasActiveHold(now)}">
+                        <a class="btn btn-outline btn-sm" th:href="${detail}">Xem đơn</a>
+                        <a class="btn btn-text btn-sm" th:if="${status == 'BOOKED'}" th:href="${detail}">Hủy đơn</a>
+                        <span class="muted small" th:if="${status == 'RENTED'}" th:text="|Trả xe trước ${#temporals.format(rental.endAt, 'HH:mm dd/MM')}|"></span>
+                    </th:block>
+                </div>
+            </article>
+            <div class="card empty" hidden>
+                <p>Không có đơn nào ở mục này.</p>
+                <p class="empty-action"><a class="btn btn-primary" th:href="@{/home#vehicle-search}">Tìm xe</a></p>
+            </div>
+        </div>
+    </th:block>
+</div>
+</main>
+<footer th:replace="~{home :: customer-footer(null)}"></footer>
+<script th:src="@{/js/customer-tabs.js}" defer></script>
+</body>
+</html>

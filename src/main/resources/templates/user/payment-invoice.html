@@ -1,26 +1,79 @@
-<!doctype html>
-<html lang="vi" xmlns:th="http://www.thymeleaf.org">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Hóa đơn thanh toán</title><link rel="stylesheet" th:href="@{/css/customer.css}"><link rel="stylesheet" th:href="@{/css/booking.css}"></head>
-<body class="customer-page booking-page"><main class="customer-container"><section class="glass-card" th:with="r=${invoice.rental}">
-<h1 th:text="|${invoice.fees ? 'Hóa đơn phí phát sinh' : 'Hóa đơn tiền thuê'} · Đơn #${r.rentalId}|"></h1>
-<p role="alert" th:if="${errorMessage}" th:text="${errorMessage}"></p>
-<p th:text="|${r.vehicle.vehicleModel.modelName} · ${r.pickupStation.stationName}|"></p>
-<p th:text="|Mã xe: XE${r.vehicle.vehicleId} · Biển số: ${r.vehicle.licensePlate}|"></p>
-<p th:text="|${#temporals.format(r.startAt,'HH:mm dd/MM/yyyy')} → ${#temporals.format(r.endAt,'HH:mm dd/MM/yyyy')}|"></p>
-<dl class="booking-details" th:unless="${invoice.fees}">
-<dt>Số ngày thuê</dt><dd th:text="${r.rentalDays}"></dd>
-<dt>Đơn giá đã chốt</dt><dd th:text="|${r.dailyRate} đ/ngày|"></dd>
-<dt>Tiền thuê</dt><dd th:text="|${r.rentalAmount} đ|"></dd>
-<dt>Mã giảm</dt><dd th:text="${r.couponCode ?: 'Không áp dụng'}"></dd>
-<dt>Tiền giảm</dt><dd th:text="|${r.discountAmount} đ|"></dd>
-<dt>Hạn giữ lịch</dt><dd th:text="${#temporals.format(r.holdExpiresAt,'HH:mm:ss dd/MM/yyyy')}"></dd></dl>
-<table th:if="${invoice.fees}"><thead><tr><th>Khoản phí</th><th>Lý do</th><th>Số tiền</th><th>Trạng thái</th></tr></thead>
-<tbody><tr th:each="fee : ${invoice.lines}"><td th:text="${fee.type}"></td><td th:text="${fee.reason}"></td>
-<td th:text="|${fee.amount} đ|"></td><td th:text="${fee.status}"></td></tr></tbody></table>
-<p><strong th:text="|Tổng cần trả: ${#numbers.formatDecimal(invoice.amount,1,'POINT',0,'COMMA')} đ|"></strong></p>
-<form th:if="${invoice.amount.signum() > 0}" th:action="@{/bookings/{id}/vnpay(id=${r.rentalId})}" method="post" data-booking-submit>
-<input type="hidden" name="fees" th:value="${invoice.fees}"><input type="hidden" name="invoiceKey" th:value="${invoice.key}">
-<button type="submit">Thanh toán qua VNPay</button></form>
-<p th:if="${!invoice.fees and invoice.amount.signum() == 0}">Đơn 0 đồng đang chờ chính sách xác nhận miễn phí.</p>
-<a th:href="@{/bookings/{id}(id=${r.rentalId})}">Về chi tiết đơn</a></section></main><script defer th:src="@{/js/booking.js}"></script></body></html>
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:with="r=${invoice.rental}, vm=${invoice.rental.vehicle.vehicleModel}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Hóa đơn thanh toán | E-Vehicle Rental</title>
+    <link rel="stylesheet" th:href="@{/css/customer-v2.css}">
+</head>
+<body>
+<nav th:replace="~{home :: customer-navigation(null, false)}"></nav>
+
+<main>
+<div class="container container-narrow">
+    <div class="page-head">
+        <th:block th:unless="${invoice.fees}"><div th:replace="~{user/fragment/booking-parts :: stepper(3)}"></div></th:block>
+        <h1 th:text="${invoice.fees ? 'Hóa đơn phí phát sinh' : 'Hóa đơn tiền thuê'}"></h1>
+        <p th:text="|Đơn #${r.rentalId}|"></p>
+    </div>
+
+    <p class="notice notice-error" role="alert" th:if="${errorMessage}" th:text="${errorMessage}"></p>
+
+    <div class="detail-grid xn-grid">
+        <div class="stack">
+            <section class="card card-pad" th:if="${invoice.fees}">
+                <h3>Các khoản phí</h3>
+                <p class="muted" th:if="${#lists.isEmpty(invoice.lines)}">Đơn này không có khoản phí nào.</p>
+                <ul class="fee-list" th:unless="${#lists.isEmpty(invoice.lines)}">
+                    <li th:each="fee : ${invoice.lines}">
+                        <div>
+                            <strong th:text="${fee.type == 'LATE_FEE' ? 'Phí trễ' : (fee.type == 'DAMAGE_FEE' ? 'Phí hư hỏng' : fee.type)}"></strong>
+                            <p class="muted small" th:text="${fee.reason}"></p>
+                        </div>
+                        <div>
+                            <strong th:text="|${#numbers.formatDecimal(fee.amount, 1, 'POINT', 0, 'COMMA')}đ|"></strong>
+                            <span class="badge" th:classappend="${fee.unpaid() ? 'badge-amber' : 'badge-green'}"
+                                  th:text="${fee.unpaid() ? 'Chưa trả' : (fee.status == 'PAID' ? 'Đã trả' : fee.status)}"></span>
+                        </div>
+                    </li>
+                </ul>
+            </section>
+
+            <div class="card card-pad">
+                <div th:replace="~{user/fragment/booking-parts :: car(${vm.modelName}, ${vm.imageUrl}, null, ${r.vehicle.vehicleId}, ${r.vehicle.licensePlate})}"></div>
+            </div>
+
+            <div class="card card-pad">
+                <div class="xn-sec-head"><h3>Lịch thuê</h3></div>
+                <div th:replace="~{user/fragment/booking-parts :: schedule(${r.startAt}, ${r.endAt}, ${r.pickupStation.stationName}, ${r.rentalDays})}"></div>
+            </div>
+        </div>
+
+        <aside class="card card-pad sticky">
+            <h3 th:text="${invoice.fees ? 'Cần thanh toán' : 'Chi phí đã chốt'}"></h3>
+            <th:block th:unless="${invoice.fees}">
+                <div th:replace="~{user/fragment/booking-parts :: costs(${r})}"></div>
+                <p class="muted small" th:text="|Hạn giữ lịch: ${#temporals.format(r.holdExpiresAt, 'HH:mm dd/MM/yyyy')}|"></p>
+            </th:block>
+            <div class="rows" th:if="${invoice.fees}">
+                <div class="row total"><span>Tổng phí chưa trả</span><span th:text="|${#numbers.formatDecimal(invoice.amount, 1, 'POINT', 0, 'COMMA')}đ|"></span></div>
+            </div>
+            <p class="notice notice-warning" th:if="${invoice.amount.signum() == 0}"
+               th:text="${invoice.fees ? 'Không còn khoản phí nào cần trả.' : 'Đơn 0 đồng đang chờ chính sách xác nhận miễn phí.'}"></p>
+            <div class="xn-actions">
+                <form th:if="${invoice.amount.signum() > 0}" th:action="@{/bookings/{id}/vnpay(id=${r.rentalId})}" method="post" data-booking-submit>
+                    <input type="hidden" name="fees" th:value="${invoice.fees}">
+                    <input type="hidden" name="invoiceKey" th:value="${invoice.key}">
+                    <button class="btn btn-primary btn-block" type="submit">Thanh toán qua VNPay</button>
+                </form>
+                <a class="btn btn-text btn-block" th:href="@{/bookings/{id}(id=${r.rentalId})}">Về chi tiết đơn</a>
+            </div>
+        </aside>
+    </div>
+</div>
+</main>
+<footer th:replace="~{home :: customer-footer(null)}"></footer>
+<script th:src="@{/js/booking.js}" defer></script>
+</body>
+</html>

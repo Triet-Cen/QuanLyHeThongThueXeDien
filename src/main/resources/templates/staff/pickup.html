@@ -251,6 +251,29 @@
                             Mark No Show
                         </button>
                     </div>
+
+                    <!-- BR47: xe không đạt điều kiện giao -->
+                    <details class="failure-box" th:if="${r.booked}">
+                        <summary>Xe không đạt điều kiện giao</summary>
+                        <form class="failure-form" method="post" th:action="@{/staff/pickup}">
+                            <input type="hidden" name="pickupAction" value="vehicle-failure">
+                            <input type="hidden" name="rentalId" th:value="${r.rentalId}">
+                            <input type="hidden" name="query" th:value="${query}">
+                            <input type="hidden" name="pickupDate" th:value="${pickupDate}">
+                            <label for="failure-severity">Mức độ</label>
+                            <select id="failure-severity" name="failureSeverity" required>
+                                <option value="">— Chọn —</option>
+                                <option value="LOW">Nhẹ</option>
+                                <option value="MEDIUM">Trung bình</option>
+                                <option value="HIGH">Nặng</option>
+                            </select>
+                            <label for="failure-description">Mô tả tình trạng xe</label>
+                            <textarea id="failure-description" name="failureDescription" rows="3"
+                                      maxlength="4000" required></textarea>
+                            <p class="failure-hint">Ghi sự cố, mở phiếu bảo trì và chuyển xe sang Bảo trì. Đơn vẫn ở trạng thái Đã đặt để Admin hủy do doanh nghiệp và hoàn 100%.</p>
+                            <button type="submit" class="btn btn-danger">Ghi sự cố và chuyển xe sang Bảo trì</button>
+                        </form>
+                    </details>
                 </div>
             </section>
 

@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{admin/fragment/layout :: layout('Chi tiết phiếu bảo trì', 'maintenance', ~{::#maintenance})}">
+<body>
+<section id="maintenance" class="rental-workspace"
+         th:with="d=${selected.maintenance}, booked=${selected.bookedRentals}, open=${selected.maintenance.completedAt == null}">
+
+    <a th:href="@{/admin/maintenance}">← Danh sách phiếu bảo trì</a>
+    <header class="work-heading">
+        <h2 th:text="|Phiếu bảo trì BT${d.maintenanceId}|"></h2>
+        <span class="order-state" th:attr="data-state=${d.status}">
+            <span class="order-state-dot" aria-hidden="true"></span>
+            <span th:text="${d.status == 'COMPLETED' ? 'Đã hoàn tất' : (d.status == 'IN_PROGRESS' ? 'Đang thực hiện' : 'Chờ xử lý')}"></span>
+        </span>
+    </header>
+
+    <div class="admin-message success" th:if="${successMessage != null}" th:text="${successMessage}"></div>
+    <div class="admin-message error" th:if="${errorMessage != null}" th:text="${errorMessage}"></div>
+
+    <div class="mt-warning" role="alert" th:if="${open and !#lists.isEmpty(booked)}">
+        <strong th:text="|Xe có ${#lists.size(booked)} đơn đã đặt.|"></strong>
+        Phần bảo trì không tự hủy đơn. Nếu đến giờ nhận mà xe chưa bảo trì xong, hủy đơn do doanh nghiệp và hoàn 100% tiền thuê.
+        <ul>
+            <li th:each="r : ${booked}">
+                <a th:href="@{/admin/rentals/{id}(id=${r.rentalId})}" th:text="|DT${r.rentalId}|"></a>
+                <span th:text="${' · ' + r.customer.fullName + ' · nhận ' + #temporals.format(r.startAt, 'dd/MM/yyyy HH:mm')
+                        + ' – trả ' + #temporals.format(r.endAt, 'dd/MM/yyyy HH:mm')}"></span>
+            </li>
+        </ul>
+    </div>
+
+    <div class="detail-grid">
+        <section class="work-card">
+            <h3>Xe</h3>
+            <dl class="detail-facts">
+                <dt>Biển số</dt><dd th:text="${d.vehicle.licensePlate}"></dd>
+                <dt>Mẫu xe</dt><dd th:text="${d.vehicle.vehicleModel.modelName}"></dd>
+                <dt>Trạm</dt><dd th:text="${d.vehicle.station.stationName}"></dd>
+                <dt>Trạng thái xe</dt><dd th:text="${d.vehicle.vehicleStatus}"></dd>
+                <dt>Pin hiện tại</dt><dd th:text="${d.vehicle.batteryLevel + '%'}"></dd>
+            </dl>
+        </section>
+        <section class="work-card">
+            <h3>Phiếu</h3>
+            <dl class="detail-facts">
+                <dt>Lý do</dt><dd class="mt-pre" th:text="${d.reason}"></dd>
+                <dt>Sự cố liên quan</dt><dd th:text="${d.incidentId != null ? '#' + d.incidentId : '—'}"></dd>
+                <dt>Bắt đầu</dt><dd th:text="${#temporals.format(d.startedAt, 'dd/MM/yyyy HH:mm')}"></dd>
+                <dt>Hoàn tất</dt><dd th:text="${d.completedAt != null ? #temporals.format(d.completedAt, 'dd/MM/yyyy HH:mm') : '—'}"></dd>
+                <dt>Pin sau bảo trì</dt><dd th:text="${d.batteryAfter != null ? d.batteryAfter + '%' : '—'}"></dd>
+                <dt>Người xác nhận</dt>
+                <dd th:text="${d.confirmedBy != null ? d.confirmedBy.fullName : (d.completedAt != null ? 'Quản trị viên' : '—')}"></dd>
+            </dl>
+        </section>
+        <section class="work-card mt-actions" th:if="${open}">
+            <h3>Xử lý phiếu</h3>
+            <form th:if="${d.status == 'PENDING'}" method="post"
+                  th:action="@{/admin/maintenance/{id}/start(id=${d.maintenanceId})}">
+                <button class="admin-button light">Bắt đầu xử lý</button>
+            </form>
+            <form id="complete-form" method="post"
+                  th:action="@{/admin/maintenance/{id}/complete(id=${d.maintenanceId})}">
+                <label>Mức pin sau bảo trì (%)
+                    <input name="batteryAfter" type="number" min="80" max="100" step="0.01" required>
+                </label>
+                <small>Từ 80% đến 100%. Xe về Đã đặt nếu còn đơn, ngược lại về Sẵn sàng.</small>
+                <button class="admin-button">Hoàn tất bảo trì</button>
+            </form>
+        </section>
+    </div>
+</section>
+</body>
+</html>

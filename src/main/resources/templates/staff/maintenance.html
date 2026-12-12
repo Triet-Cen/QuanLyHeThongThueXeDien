@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="vi"
+      xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{staff/fragment/layout ::
+          layout('Bảo trì xe', 'maintenance', ~{::#staff-maintenance})}">
+<body>
+
+<section id="staff-maintenance" class="pickup-page">
+    <div class="pickup-content">
+        <h1>Bảo trì xe</h1>
+        <p class="subtitle">Theo dõi xe cần sửa chữa hoặc sạc pin tại trạm và xác nhận hoàn tất bảo trì.</p>
+
+        <div class="notice notice-success" role="status"
+             th:if="${successMessage}" th:text="${successMessage}"></div>
+        <div class="notice notice-error" role="alert"
+             th:if="${errorMessage}" th:text="${errorMessage}"></div>
+
+        <!-- Bộ lọc -->
+        <form class="card pickup-toolbar" method="get" th:action="@{/staff/maintenance}">
+            <label for="mt-query" class="mt-sr-only">Tìm phiếu</label>
+            <input id="mt-query" type="search" name="query" th:value="${query}"
+                   placeholder="Biển số hoặc mẫu xe">
+            <label for="mt-status" class="mt-sr-only">Trạng thái phiếu</label>
+            <select id="mt-status" name="status" class="mt-select">
+                <option value="OPEN" th:selected="${status == 'OPEN'}">Đang mở</option>
+                <option value="PENDING" th:selected="${status == 'PENDING'}">Chờ xử lý</option>
+                <option value="IN_PROGRESS" th:selected="${status == 'IN_PROGRESS'}">Đang thực hiện</option>
+                <option value="COMPLETED" th:selected="${status == 'COMPLETED'}">Đã hoàn tất</option>
+                <option value="ALL" th:selected="${status == 'ALL'}">Tất cả</option>
+            </select>
+            <button type="submit" class="btn btn-primary">Tìm</button>
+        </form>
+
+        <!-- Mở phiếu tay -->
+        <details class="card mt-open" th:open="${openReason != null}">
+            <summary class="mt-list-head">
+                <h2>Mở phiếu bảo trì</h2>
+                <span class="mt-hint">Cho xe đang sẵn sàng hoặc đã được đặt</span>
+            </summary>
+            <form class="mt-form mt-open-form" method="post" th:action="@{/staff/maintenance/open}">
+                <div class="mt-form-row">
+                    <label for="mt-vehicle">Xe</label>
+                    <select id="mt-vehicle" name="vehicleId" required>
+                        <option value="">— Chọn xe —</option>
+                        <option th:each="v : ${openableVehicles}"
+                                th:value="${v.vehicleId}"
+                                th:selected="${openVehicleId == v.vehicleId}"
+                                th:text="${v.licensePlate + ' · ' + v.vehicleModel.modelName + ' · pin ' + v.batteryLevel + '%'
+                                        + (v.vehicleStatus.equalsIgnoreCase('Booked') ? ' · có đơn đã đặt' : '')}"></option>
+                    </select>
+                </div>
+                <div class="mt-form-row">
+                    <label for="mt-reason">Lý do bảo trì</label>
+                    <textarea id="mt-reason" name="reason" rows="2" maxlength="1000" required
+                              placeholder="Ví dụ: sạc pin, bảo dưỡng định kỳ, kiểm tra phanh"
+                              th:text="${openReason}"></textarea>
+                </div>
+                <button type="submit" class="btn btn-primary mt-submit">Mở phiếu, chuyển xe sang Bảo trì</button>
+            </form>
+        </details>
+
+        <!-- Danh sách -->
+        <section class="card">
+            <div class="mt-list-head">
+                <h2>Phiếu bảo trì</h2>
+                <span class="mt-hint" th:text="${#lists.size(maintenances) + ' phiếu'}"></span>
+            </div>
+            <div class="table-scroll">
+                <table class="pickup-table">
+                    <thead>
+                    <tr>
+                        <th>Mã phiếu</th>
+                        <th>Xe</th>
+                        <th>Trạm</th>
+                        <th>Pin hiện tại</th>
+                        <th>Lý do</th>
+                        <th>Bắt đầu</th>
+                        <th>Trạng thái</th>
+                        <th>Sự cố</th>
+                        <th>Thao tác</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <tr th:if="${#lists.isEmpty(maintenances)}">
+                        <td colspan="9">Không có phiếu bảo trì phù hợp.</td>
+                    </tr>
+                    <tr th:each="m : ${maintenances}">
+                        <td th:text="${'#' + m.maintenanceId}"></td>
+                        <td>
+                            <span th:text="${m.vehicle.licensePlate}"></span><br>
+                            <small th:text="${m.vehicle.vehicleModel.modelName}"></small>
+                        </td>
+                        <td th:text="${m.vehicle.station.stationName}"></td>
+                        <td th:text="${m.vehicle.batteryLevel + '%'}"></td>
+                        <td><span class="mt-reason" th:text="${m.reason}" th:title="${m.reason}"></span></td>
+                        <td th:text="${#temporals.format(m.startedAt, 'dd/MM/yyyy HH:mm')}"></td>
+                        <td>
+                            <span class="mt-badge"
+                                  th:classappend="${m.status == 'COMPLETED' ? 'mt-badge-done'
+                                      : (m.status == 'IN_PROGRESS' ? 'mt-badge-active' : 'mt-badge-warn')}"
+                                  th:text="${m.status == 'COMPLETED' ? 'Đã hoàn tất'
+                                      : (m.status == 'IN_PROGRESS' ? 'Đang thực hiện' : 'Chờ xử lý')}"></span>
+                        </td>
+                        <td th:text="${m.incidentId != null ? '#' + m.incidentId : '—'}"></td>
+                        <td>
+                            <a class="btn btn-primary mt-inspect"
+                               th:href="@{/staff/maintenance(status=${status}, query=${query}, maintenanceId=${m.maintenanceId})}">Xem phiếu</a>
+                        </td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- Chi tiết: 2 cột -->
+        <div class="mt-detail-grid" th:if="${selected}"
+             th:with="d=${selected.maintenance}, booked=${selected.bookedRentals}, open=${selected.maintenance.completedAt == null}">
+
+            <section class="card mt-overview">
+                <header class="mt-detail-head">
+                    <h2 th:text="${'Phiếu bảo trì #' + d.maintenanceId}"></h2>
+                    <span class="mt-badge"
+                          th:classappend="${d.status == 'COMPLETED' ? 'mt-badge-done'
+                              : (d.status == 'IN_PROGRESS' ? 'mt-badge-active' : 'mt-badge-warn')}"
+                          th:text="${d.status == 'COMPLETED' ? 'Đã hoàn tất'
+                              : (d.status == 'IN_PROGRESS' ? 'Đang thực hiện' : 'Chờ xử lý')}"></span>
+                </header>
+
+                <!-- Cảnh báo đơn bị ảnh hưởng: chỉ thông tin, không tự điều phối/hủy -->
+                <div class="mt-warning" th:if="${open and !#lists.isEmpty(booked)}" role="alert">
+                    <strong th:text="${'Xe có ' + #lists.size(booked) + ' đơn đã đặt.'}"></strong>
+                    Nếu xe chưa bảo trì xong trước giờ nhận, Admin sẽ hủy đơn do doanh nghiệp và hoàn 100% tiền thuê.
+                    <ul>
+                        <li th:each="r : ${booked}"
+                            th:text="${'Đơn #' + r.rentalId + ' · ' + r.customer.fullName + ' · nhận '
+                                + #temporals.format(r.startAt, 'dd/MM/yyyy HH:mm') + ' – trả '
+                                + #temporals.format(r.endAt, 'dd/MM/yyyy HH:mm')}"></li>
+                    </ul>
+                </div>
+
+                <div class="mt-block">
+                    <h3 class="mt-block-title">Thông tin xe</h3>
+                    <div class="mt-rows">
+                        <div class="mt-row"><span class="mt-k">Biển số</span><span class="mt-v" th:text="${d.vehicle.licensePlate}"></span></div>
+                        <div class="mt-row"><span class="mt-k">Mẫu xe</span><span class="mt-v" th:text="${d.vehicle.vehicleModel.modelName}"></span></div>
+                        <div class="mt-row"><span class="mt-k">Trạm</span><span class="mt-v" th:text="${d.vehicle.station.stationName}"></span></div>
+                        <div class="mt-row"><span class="mt-k">Trạng thái xe</span><span class="mt-v" th:text="${d.vehicle.vehicleStatus}"></span></div>
+                        <div class="mt-row"><span class="mt-k">Pin hiện tại</span><span class="mt-v" th:text="${d.vehicle.batteryLevel + '%'}"></span></div>
+                    </div>
+                </div>
+
+                <div class="mt-block">
+                    <h3 class="mt-block-title">Thông tin phiếu</h3>
+                    <div class="mt-rows">
+                        <div class="mt-row"><span class="mt-k">Lý do</span><span class="mt-v mt-pre" th:text="${d.reason}"></span></div>
+                        <div class="mt-row"><span class="mt-k">Sự cố liên quan</span><span class="mt-v" th:text="${d.incidentId != null ? '#' + d.incidentId : '—'}"></span></div>
+                        <div class="mt-row"><span class="mt-k">Bắt đầu</span><span class="mt-v" th:text="${#temporals.format(d.startedAt, 'dd/MM/yyyy HH:mm')}"></span></div>
+                        <div class="mt-row"><span class="mt-k">Hoàn tất</span><span class="mt-v"
+                            th:text="${d.completedAt != null ? #temporals.format(d.completedAt, 'dd/MM/yyyy HH:mm') : '—'}"></span></div>
+                        <div class="mt-row"><span class="mt-k">Pin sau bảo trì</span><span class="mt-v"
+                            th:text="${d.batteryAfter != null ? d.batteryAfter + '%' : '—'}"></span></div>
+                        <div class="mt-row"><span class="mt-k">Người xác nhận</span><span class="mt-v"
+                            th:text="${d.confirmedBy != null ? d.confirmedBy.fullName : (d.completedAt != null ? 'Quản trị viên' : '—')}"></span></div>
+                    </div>
+                </div>
+            </section>
+
+            <aside class="card mt-side">
+                <header class="mt-detail-head">
+                    <h2>Xử lý phiếu</h2>
+                </header>
+
+                <div class="mt-side-body" th:unless="${open}">
+                    <p class="mt-hint">Phiếu đã hoàn tất, không còn thao tác.</p>
+                </div>
+
+                <div class="mt-form" th:if="${open}">
+                    <form th:if="${d.status == 'PENDING'}" method="post"
+                          th:action="@{/staff/maintenance/{id}/start(id=${d.maintenanceId})}">
+                        <button type="submit" class="btn btn-light mt-submit">Bắt đầu xử lý</button>
+                    </form>
+
+                    <form id="complete-form" class="mt-form-inner" method="post"
+                          th:action="@{/staff/maintenance/{id}/complete(id=${d.maintenanceId})}">
+                        <div class="mt-form-row">
+                            <label for="mt-battery">Mức pin sau bảo trì (%)</label>
+                            <input id="mt-battery" name="batteryAfter" type="number"
+                                   min="80" max="100" step="0.01" required>
+                            <p class="mt-hint">Từ 80% đến 100%. Xe sẽ về Đã đặt nếu còn đơn, ngược lại về Sẵn sàng.</p>
+                        </div>
+                        <button type="submit" class="btn btn-primary mt-submit">Hoàn tất bảo trì</button>
+                    </form>
+                </div>
+            </aside>
+        </div>
+    </div>
+</section>
+
+</body>
+</html>

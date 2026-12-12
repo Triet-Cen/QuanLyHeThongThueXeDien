@@ -1,74 +1,124 @@
 <!DOCTYPE html>
-<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:with="backUrl=@{/vehicles(stationId=${bookingForm.stationId},categoryId=${bookingForm.categoryId},modelId=${bookingForm.modelId},startAt=${bookingForm.startAt},endAt=${bookingForm.endAt})},
+               hasCoupon=${!#strings.isEmpty(bookingForm.couponCode)},
+               freeOrder=${quote != null and quote.amounts.totalAmount.signum() == 0},
+               canBook=${quote != null and quote.eligibilityError == null and quote.amounts.totalAmount.signum() > 0},
+               total=${quote == null ? '' : #numbers.formatDecimal(quote.amounts.totalAmount, 1, 'POINT', 0, 'COMMA') + 'đ'}">
 <head>
-    <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Xác nhận đặt xe | E-Vehicle Rental</title>
-    <link rel="stylesheet" th:href="@{/css/customer.css}">
-    <link rel="stylesheet" th:href="@{/css/home.css}">
-    <link rel="stylesheet" th:href="@{/css/booking.css}">
+    <link rel="stylesheet" th:href="@{/css/customer-v2.css}">
 </head>
-<body class="customer-page home-page booking-page">
-<nav class="customer-navbar">
-    <a class="brand-link" th:href="@{/home}">E-Vehicle Rental</a>
-    <div class="customer-menu"><a th:href="@{/bookings}">Đơn của tôi</a><a th:href="@{/profile}" th:text="${email}"></a>
-        <form th:action="@{/logout}" method="post"><button class="btn-ghost">Đăng xuất</button></form>
-    </div>
-</nav>
-<main class="customer-container home-container">
-    <section class="glass-card vehicle-section">
+<body>
+<nav th:replace="~{home :: customer-navigation(null, false)}"></nav>
+
+<main>
+<div class="container container-booking">
+    <div class="page-head">
+        <div th:replace="~{user/fragment/booking-parts :: stepper(2)}"></div>
         <h1>Xác nhận đặt xe</h1>
-        <p>Kiểm tra thông tin trước khi xác nhận. Xe chỉ được giữ lịch sau khi tạo đơn thành công.</p>
-        <p>Hai lượt thuê cùng xe phải cách nhau ít nhất 24 giờ để kiểm tra, sạc và bảo trì.</p>
-        <p class="booking-error" role="alert" th:if="${errorMessage}" th:text="${errorMessage}"></p>
-        <p class="booking-error" role="alert" th:if="${quoteError}" th:text="${quoteError}"></p>
-        <div th:if="${quote != null}" class="booking-grid">
-            <div>
-                <img class="booking-image" th:if="${!#strings.isEmpty(quote.imageUrl)}" th:src="@{${quote.imageUrl}}" th:alt="${quote.modelName}">
-                <h2 th:text="${quote.modelName}"></h2><p th:text="${quote.description}"></p>
-                <dl class="booking-details">
-                    <dt>Mã xe</dt><dd th:text="|XE${bookingForm.vehicleId}|"></dd>
-                    <dt>Biển số</dt><dd th:text="${quote.licensePlate}"></dd>
-                    <dt>Trạm nhận và trả</dt><dd th:text="${quote.stationName}"></dd>
-                    <dt>Nhận xe</dt><dd th:text="${#temporals.format(bookingForm.startAt,'HH:mm:ss dd/MM/yyyy')}"></dd>
-                    <dt>Trả xe</dt><dd th:text="${#temporals.format(bookingForm.endAt,'HH:mm:ss dd/MM/yyyy')}"></dd>
-                    <dt>Số ngày tính thuê</dt><dd th:text="${quote.days}"></dd>
-                </dl>
-            </div>
-            <div>
-                <dl class="booking-details">
-                    <dt>Đơn giá/ngày</dt><dd th:text="|${#numbers.formatDecimal(quote.dailyRate,1,'POINT',0,'COMMA')} đ|"></dd>
-                    <dt>Tiền thuê</dt><dd th:text="|${#numbers.formatDecimal(quote.amounts.rentalAmount,1,'POINT',0,'COMMA')} đ|"></dd>
-                    <dt>Giảm giá</dt><dd th:text="|${#numbers.formatDecimal(quote.amounts.discountAmount,1,'POINT',0,'COMMA')} đ|"></dd>
-                    <dt>Tổng cần thanh toán</dt><dd><strong th:text="|${#numbers.formatDecimal(quote.amounts.totalAmount,1,'POINT',0,'COMMA')} đ|"></strong></dd>
-                </dl>
-                <div th:if="${quote.eligibilityError != null}">
-                    <p class="booking-error" th:text="${quote.eligibilityError}"></p>
-                    <a class="btn-ghost" th:href="@{/profile}">Cập nhật hồ sơ</a>
-                    <a class="btn-ghost" th:href="@{/profile/license}">Hồ sơ GPLX</a>
-                    <p>Sau khi hoàn thiện, quay lại trang này và bấm cập nhật báo giá.</p>
+        <p>Kiểm tra lại xe, lịch và giá. Lịch chỉ được giữ sau khi bạn bấm xác nhận.</p>
+    </div>
+
+    <p class="notice notice-error" role="alert" th:if="${errorMessage}" th:text="${errorMessage}"></p>
+    <p class="notice notice-error" role="alert" th:if="${quoteError}" th:text="${quoteError}"></p>
+
+    <div th:classappend="${quote != null ? 'detail-grid xn-grid' : ''}">
+        <div class="stack">
+            <div class="notice notice-error" role="alert" th:if="${quote != null and quote.eligibilityError != null}">
+                <strong th:text="${quote.eligibilityError}"></strong>
+                <p>Sau khi hoàn thiện, quay lại trang này để đặt tiếp.</p>
+                <div class="notice-actions">
+                    <a class="btn btn-outline btn-sm" th:href="@{/profile/license}">Hồ sơ GPLX</a>
+                    <a class="btn btn-outline btn-sm" th:href="@{/profile}">Cập nhật hồ sơ</a>
                 </div>
             </div>
-        </div>
-        <form th:action="@{/bookings/quote}" method="post" th:object="${bookingForm}" class="booking-coupon">
-            <input type="hidden" th:field="*{vehicleId}"><input type="hidden" th:field="*{stationId}">
-            <input type="hidden" th:field="*{categoryId}"><input type="hidden" th:field="*{modelId}">
-            <input type="hidden" th:field="*{startAt}"><input type="hidden" th:field="*{endAt}">
-            <label for="couponCode">Mã giảm giá (không bắt buộc)</label>
-            <input th:field="*{couponCode}" maxlength="50" autocomplete="off">
-            <p class="booking-error" th:if="${#fields.hasAnyErrors()}" th:each="error : ${#fields.allErrors()}" th:text="${error}"></p>
-            <div class="booking-actions"><button class="btn-ghost" type="submit">Cập nhật báo giá / áp mã</button>
-                <button class="btn-ghost" name="removeCoupon" value="true" type="submit">Bỏ mã giảm</button></div>
-        </form>
-        <div th:if="${quote != null}">
-            <p class="booking-error" th:if="${quote.amounts.totalAmount.signum() == 0}">Đơn 0 đồng cần chốt chính sách xác nhận. Vui lòng đổi hoặc bỏ mã giảm.</p>
-            <form th:if="${quote.eligibilityError == null and quote.amounts.totalAmount.signum() > 0}" th:action="@{/bookings}" method="post" data-booking-submit>
-                <input type="hidden" name="quoteToken" th:value="${quoteToken}">
-                <p>Sau khi xác nhận, khoảng lịch thuê được giữ 15 phút để thanh toán.</p>
-                <button class="btn-ghost" type="submit">Đồng ý giá và xác nhận đặt xe</button>
+
+            <div class="card card-pad" th:if="${quote != null}">
+                <div th:replace="~{user/fragment/booking-parts :: car(${quote.modelName}, ${quote.imageUrl}, ${quote.description}, ${bookingForm.vehicleId}, ${quote.licensePlate})}"></div>
+            </div>
+
+            <div class="card card-pad" th:if="${quote != null}">
+                <div class="xn-sec-head"><h3>Lịch thuê</h3><a class="small" th:href="${backUrl}">Đổi lịch</a></div>
+                <div th:replace="~{user/fragment/booking-parts :: schedule(${bookingForm.startAt}, ${bookingForm.endAt}, ${quote.stationName}, ${quote.days})}"></div>
+            </div>
+
+            <form th:action="@{/bookings/quote}" method="post" th:object="${bookingForm}">
+                <div class="notice notice-error" role="alert" th:if="${#fields.hasAnyErrors()}">
+                    <p th:each="error : ${#fields.allErrors()}" th:text="${error}"></p>
+                </div>
+                <!-- Mã sai làm mất báo giá nhưng vẫn nằm trong session, nên khách phải sửa hoặc bỏ được mã ở đây -->
+                <div class="card card-pad" th:if="${quote != null or hasCoupon}">
+                    <input type="hidden" th:field="*{vehicleId}"><input type="hidden" th:field="*{stationId}">
+                    <input type="hidden" th:field="*{categoryId}"><input type="hidden" th:field="*{modelId}">
+                    <input type="hidden" th:field="*{startAt}"><input type="hidden" th:field="*{endAt}">
+                    <h3><label for="couponCode">Mã giảm giá</label></h3>
+                    <div class="coupon-row" th:unless="${quote != null and hasCoupon}">
+                        <input class="input" th:field="*{couponCode}" maxlength="50" autocomplete="off" placeholder="Nhập mã (không bắt buộc)">
+                        <button class="btn btn-outline" type="submit">Áp dụng</button>
+                        <button class="btn btn-text" type="submit" name="removeCoupon" value="true" th:if="${hasCoupon}">Bỏ mã</button>
+                    </div>
+                    <div class="coupon-applied" th:if="${quote != null and hasCoupon}">
+                        <input type="hidden" th:field="*{couponCode}">
+                        <span class="badge badge-green" th:text="*{couponCode}"></span>
+                        <span class="small" th:text="|Giảm ${quote.discountPercent.stripTrailingZeros().toPlainString()}% tiền thuê|"></span>
+                        <button class="btn btn-text btn-sm" type="submit" name="removeCoupon" value="true">Bỏ mã</button>
+                    </div>
+                </div>
             </form>
+
+            <div class="card card-pad" th:if="${quote != null}">
+                <h3>Trước khi đến nhận xe</h3>
+                <ul th:replace="~{user/fragment/booking-parts :: pickupChecklist(null)}"></ul>
+            </div>
+
+            <a class="btn btn-outline" th:if="${quote == null}" th:href="${backUrl}">Quay lại tìm xe</a>
         </div>
-        <p><a class="btn-ghost" th:href="@{/vehicles(stationId=${bookingForm.stationId},categoryId=${bookingForm.categoryId},modelId=${bookingForm.modelId},startAt=${bookingForm.startAt},endAt=${bookingForm.endAt})}">Quay lại kết quả tìm kiếm</a></p>
-    </section>
+
+        <aside class="card card-pad sticky" th:if="${quote != null}">
+            <h3>Chi phí</h3>
+            <div class="rows">
+                <div class="row"><span>Đơn giá</span><span th:text="|${#numbers.formatDecimal(quote.dailyRate, 1, 'POINT', 0, 'COMMA')}đ/ngày|"></span></div>
+                <div class="row"><span>Số ngày</span><span th:text="|${quote.days} ngày|"></span></div>
+                <div class="row"><span>Tiền thuê</span><span th:text="|${#numbers.formatDecimal(quote.amounts.rentalAmount, 1, 'POINT', 0, 'COMMA')}đ|"></span></div>
+                <div class="row"><span>Giảm giá</span><span th:text="|${quote.amounts.discountAmount.signum() > 0 ? '−' : ''}${#numbers.formatDecimal(quote.amounts.discountAmount, 1, 'POINT', 0, 'COMMA')}đ|"></span></div>
+                <div class="row total"><span>Tổng thanh toán</span><span th:text="${total}"></span></div>
+            </div>
+            <p class="notice notice-error" role="alert" th:if="${freeOrder}">Đơn 0 đồng cần chốt chính sách xác nhận. Vui lòng đổi hoặc bỏ mã giảm.</p>
+            <p class="muted small">Giá được chốt khi bạn xác nhận. Sau đó lịch xe được giữ 15 phút để thanh toán qua VNPay.</p>
+            <div class="xn-actions">
+                <form id="booking-form" th:if="${canBook}" th:action="@{/bookings}" method="post" data-booking-submit data-confirm="confirm-dialog">
+                    <input type="hidden" name="quoteToken" th:value="${quoteToken}">
+                    <button class="btn btn-primary btn-block xn-submit" type="submit">Xác nhận đặt xe</button>
+                </form>
+                <button class="btn btn-primary btn-block xn-submit" type="button" disabled th:unless="${canBook}">Chưa thể đặt xe</button>
+                <a class="btn btn-text btn-block" th:href="${backUrl}">Quay lại kết quả tìm kiếm</a>
+            </div>
+        </aside>
+    </div>
+</div>
+
+<div class="mobile-bar" th:if="${quote != null}">
+    <div><span class="muted small">Tổng thanh toán</span><strong th:text="${total}"></strong></div>
+    <button class="btn btn-primary" type="submit" form="booking-form" th:if="${canBook}">Xác nhận đặt xe</button>
+    <button class="btn btn-primary" type="button" disabled th:unless="${canBook}">Chưa thể đặt xe</button>
+</div>
+
+<dialog class="modal card" id="confirm-dialog" aria-labelledby="confirm-title" th:if="${canBook}">
+    <div class="modal-icon" aria-hidden="true">✓</div>
+    <h2 id="confirm-title" th:text="|Xác nhận đặt ${quote.modelName}?|"></h2>
+    <p class="muted" th:text="|${#temporals.format(bookingForm.startAt, 'HH:mm dd/MM/yyyy')} → ${#temporals.format(bookingForm.endAt, 'HH:mm dd/MM/yyyy')} · ${quote.stationName}|"></p>
+    <p class="modal-total">Tổng thanh toán <strong th:text="${total}"></strong></p>
+    <p class="muted small">Sau khi đồng ý, lịch được giữ 15 phút, hết hạn chưa thanh toán thì đơn tự hủy.</p>
+    <div class="modal-actions">
+        <button type="button" class="btn btn-outline" data-close>Xem lại</button>
+        <button type="submit" class="btn btn-primary" form="booking-form" data-busy="Đang giữ lịch…" autofocus>Đồng ý và giữ lịch</button>
+    </div>
+</dialog>
 </main>
+<footer th:replace="~{home :: customer-footer(null)}"></footer>
 <script th:src="@{/js/booking.js}" defer></script>
-</body></html>
+</body>
+</html>

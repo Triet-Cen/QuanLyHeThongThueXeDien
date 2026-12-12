@@ -12,13 +12,17 @@
     <!-- Dùng cùng giao diện nền với ADMIN -->
     <link rel="stylesheet" th:href="@{/css/admin.css}">
 
-    <link th:if="${activePage == 'pickup' or activePage == 'returns'}"
+    <link th:if="${activePage == 'pickup' or activePage == 'returns' or activePage == 'maintenance'}"
           rel="stylesheet"
           th:href="@{/css/staff-pickup.css}">
 
     <link th:if="${activePage == 'returns'}"
           rel="stylesheet"
           th:href="@{/css/staff-return.css}">
+
+    <link th:if="${activePage == 'maintenance'}"
+          rel="stylesheet"
+          th:href="@{/css/staff-maintenance.css}">
 
     <link rel="stylesheet" th:href="@{/css/staff.css}">
 
@@ -79,6 +83,13 @@
                    th:href="@{/staff/returns}">
                     <span class="admin-nav-icon">TX</span>
                     Trả xe
+                </a>
+
+                <a class="admin-nav-link"
+                   th:classappend="${activePage == 'maintenance' ? 'active' : ''}"
+                   th:href="@{/staff/maintenance}">
+                    <span class="admin-nav-icon">BT</span>
+                    Bảo trì xe
                 </a>
             </details>
         </nav>

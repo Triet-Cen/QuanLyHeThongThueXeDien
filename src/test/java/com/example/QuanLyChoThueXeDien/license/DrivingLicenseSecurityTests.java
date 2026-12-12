@@ -79,6 +79,31 @@ class DrivingLicenseSecurityTests {
             .andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.containsString("multipart/form-data")))
             .andExpect(content().string(org.hamcrest.Matchers.containsString("_csrf")));
     }
+    @Test void customerPageShowsEmptyStateAndContinueBookingLink() throws Exception {
+        mvc.perform(get("/profile/license").with(user("customer").roles("CUSTOMER"))
+                .sessionAttr("bookingSelection", new com.example.QuanLyChoThueXeDien.rental.dtos.BookingForm()))
+            .andExpect(status().isOk())
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("Chưa tải lên")))
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("href=\"/bookings/confirm\"")));
+    }
+    @Test void customerPageShowsStatusByVerificationValue() throws Exception {
+        var license = new com.example.QuanLyChoThueXeDien.license.entities.DrivingLicense();
+        license.setLicenseNumber("790123456789"); license.setLicenseClass("B");
+        license.setIssueDate(java.time.LocalDate.of(2020,1,1)); license.setExpiryDate(java.time.LocalDate.of(2030,1,1));
+        when(service.own("customer")).thenReturn(license);
+        var expected = java.util.Map.of(
+            com.example.QuanLyChoThueXeDien.license.entities.DrivingLicense.VERIFIED, "GPLX hạng B đã được xác minh",
+            com.example.QuanLyChoThueXeDien.license.entities.DrivingLicense.UNVERIFIED, "Đang chờ nhân viên duyệt",
+            com.example.QuanLyChoThueXeDien.license.entities.DrivingLicense.REJECTED, "Bị từ chối, vui lòng gửi lại");
+        for (var entry : expected.entrySet()) {
+            license.setVerificationStatus(entry.getKey());
+            mvc.perform(get("/profile/license").with(user("customer").roles("CUSTOMER")))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(entry.getValue())))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("790123456789")))
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("/bookings/confirm"))));
+        }
+    }
     @Test void invalidSubmissionRendersErrors() throws Exception {
         mvc.perform(multipart("/profile/license").with(user("customer").roles("CUSTOMER")).with(csrf()))
             .andExpect(status().isOk()).andExpect(content().string(org.hamcrest.Matchers.containsString("Vui lòng nhập số GPLX")));

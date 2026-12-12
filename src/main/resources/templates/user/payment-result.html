@@ -1,31 +1,48 @@
-<!doctype html>
-<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:with="paid=${result.status == 'SUCCESS'}, failed=${result.status == 'FAILED'}, review=${result.status == 'NEEDS_RECONCILIATION'},
+               waiting=${#strings.equalsIgnoreCase(result.rentalStatus, 'PENDING_PAYMENT')}">
 <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width,initial-scale=1">
-    <title>Kết quả thanh toán</title>
-    <link rel="stylesheet" th:href="@{/css/customer.css}">
-    <link rel="stylesheet" th:href="@{/css/booking.css}">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Kết quả thanh toán | E-Vehicle Rental</title>
+    <link rel="stylesheet" th:href="@{/css/customer-v2.css}">
 </head>
-<body class="customer-page booking-page">
-<main class="customer-container">
-    <section class="glass-card">
-        <h1>Kết quả thanh toán</h1>
-        <div role="status" th:switch="${result.status}">
-            <p th:case="'SUCCESS'">Đã xác nhận thanh toán.</p>
-            <p th:case="'FAILED'">Lần thanh toán thất bại. Bạn có thể mở đơn để kiểm tra và thử lại nếu còn hạn.</p>
-            <p th:case="'NEEDS_RECONCILIATION'">Giao dịch cần được kiểm tra. Vui lòng liên hệ cửa hàng.</p>
-            <p th:case="*">Đang chờ VNPay xác nhận thanh toán.</p>
+<body>
+<nav th:replace="~{home :: customer-navigation(null, false)}"></nav>
+
+<main>
+<div class="container container-result">
+    <section class="card card-pad result-card">
+        <div role="status">
+            <div class="modal-icon" aria-hidden="true"
+                 th:classappend="${paid ? '' : (failed ? 'modal-icon-danger' : 'modal-icon-wait')}"
+                 th:text="${paid ? '✓' : (failed ? '✕' : (review ? '!' : '…'))}"></div>
+            <h1 th:text="${paid ? 'Thanh toán thành công' : (failed ? 'Thanh toán không thành công' : (review ? 'Giao dịch cần kiểm tra' : 'Đang chờ xác nhận'))}"></h1>
+            <p class="muted" th:switch="${result.status}">
+                <span th:case="'SUCCESS'">Đã xác nhận thanh toán.</span>
+                <span th:case="'FAILED'">Lần thanh toán thất bại. Bạn có thể mở đơn để kiểm tra và thử lại nếu còn hạn.</span>
+                <span th:case="'NEEDS_RECONCILIATION'">Giao dịch cần được kiểm tra. Vui lòng liên hệ cửa hàng.</span>
+                <span th:case="*">Đang chờ VNPay xác nhận thanh toán.</span>
+            </p>
         </div>
-        <p th:text="|Đơn #${result.rental} · ${result.rentalStatus}|"></p>
-        <p th:text="|Số tiền của hóa đơn: ${result.amount} VND|"></p>
-        <p th:text="|Mã tham chiếu: ${result.ref}|"></p>
-        <div class="booking-actions">
-            <a class="btn-gold" th:href="@{/bookings/{id}(id=${result.rental})}">Về chi tiết đơn thuê</a>
-            <a class="btn-ghost" th:if="${result.status == 'PENDING'}"
+        <th:block th:if="${paid and #strings.equalsIgnoreCase(result.rentalStatus, 'BOOKED')}"><section th:replace="~{user/fragment/booking-parts :: licenseReminder}"></section></th:block>
+        <div class="rows">
+            <div class="row"><span>Đơn thuê</span><span th:text="|#${result.rental}|"></span></div>
+            <div class="row"><span>Trạng thái đơn</span>
+                <span><th:block th:replace="~{user/fragment/status-badge :: rentalStatus(${ {pending: waiting, status: result.rentalStatus} }, ${waiting})}"></th:block></span></div>
+            <div class="row"><span>Mã tham chiếu</span><span class="result-ref" th:text="${result.ref}"></span></div>
+            <div class="row total"><span>Số tiền</span><span th:text="|${#numbers.formatDecimal(result.amount, 1, 'POINT', 0, 'COMMA')}đ|"></span></div>
+        </div>
+        <div class="xn-actions">
+            <a class="btn btn-primary btn-block" th:if="${result.status == 'PENDING'}"
                th:href="@{/payments/vnpay/return(vnp_TxnRef=${result.ref})}">Cập nhật kết quả</a>
+            <a class="btn btn-block" th:classappend="${result.status == 'PENDING' ? 'btn-outline' : 'btn-primary'}"
+               th:href="@{/bookings/{id}(id=${result.rental})}">Về chi tiết đơn thuê</a>
         </div>
     </section>
+</div>
 </main>
+<footer th:replace="~{home :: customer-footer(null)}"></footer>
 </body>
 </html>

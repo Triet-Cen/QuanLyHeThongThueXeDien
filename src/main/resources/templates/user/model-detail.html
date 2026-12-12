@@ -3,96 +3,137 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title th:text="|${vehicleModel.modelName} - E-Vehicle Rental|">
-        Chi tiết mẫu xe
-    </title>
-    <link rel="stylesheet" th:href="@{/css/customer.css}">
-    <link rel="stylesheet" th:href="@{/css/home.css}">
+    <title th:text="|${vehicleModel.modelName} - E-Vehicle Rental|">Chi tiết mẫu xe</title>
+    <link rel="stylesheet" th:href="@{/css/customer-v2.css}">
 </head>
 
-<body class="customer-page home-page ev-home ev-model-detail">
+<body class="home-page ev-home ev-model-detail">
 <nav th:replace="~{home :: customer-navigation(true, false)}"></nav>
 
-<main class="customer-container home-container">
-    <div class="ev-model-back">
-        <a class="btn-ghost" th:href="@{/home(view='vehicles')}">
-            ← Quay lại mẫu xe
-        </a>
+<main>
+<div class="container">
+    <div class="page-head">
+        <div class="breadcrumb">
+            <a th:href="@{/home}">Trang chủ</a> / <a th:href="@{/home(view='vehicles')}">Mẫu xe</a> / <span th:text="${vehicleModel.modelName}">Mẫu xe</span>
+        </div>
     </div>
 
-    <section class="ev-model-intro" aria-labelledby="vehicle-catalog-title">
-        <p class="home-eyebrow">Chi tiết mẫu xe</p>
-        <h1 id="vehicle-catalog-title" th:text="${vehicleModel.modelName}"></h1>
-        <p class="ev-model-summary" th:text="|${vehicleModel.brand} · ${vehicleModel.seatCount} chỗ|"></p>
-        <p class="ev-model-description" th:if="${!#strings.isEmpty(vehicleModel.description)}"
-           th:text="${vehicleModel.description}"></p>
-        <a class="btn-gold" th:href="@{/vehicles(bookModelId=${vehicleModel.modelId})}">Chọn lịch thuê mẫu xe này <span aria-hidden="true">→</span></a>
-    </section>
-
-    <section id="vehicle-list" class="glass-card vehicle-section" aria-labelledby="model-vehicles-title" data-item-label="xe">
-        <div class="section-head">
-            <div>
-                <p class="home-eyebrow">Danh sách xe</p>
-                <h2 id="model-vehicles-title">Các xe thuộc mẫu này</h2>
+    <div class="detail-grid">
+        <div>
+            <div class="detail-img">
+                <img th:if="${!#strings.isEmpty(vehicleModel.imageUrl)}" th:src="@{${vehicleModel.imageUrl}}" th:alt="${vehicleModel.modelName}">
+                <span class="placeholder" th:if="${#strings.isEmpty(vehicleModel.imageUrl)}">Chưa có ảnh</span>
             </div>
-            <p class="home-section-description">Xem trạng thái hiện tại của xe. Chọn lịch thuê để kiểm tra xe phù hợp với thời gian bạn cần.</p>
-        </div>
+            <div class="detail-title">
+                <h1 id="vehicle-catalog-title" th:text="${vehicleModel.modelName}">Mẫu xe</h1>
+                <p class="muted" th:text="|${vehicleModel.brand} · ${vehicleModel.seatCount} chỗ|"></p>
+            </div>
+            <div class="spec-grid">
+                <div class="spec"><span>Hãng xe</span><strong th:text="${vehicleModel.brand}"></strong></div>
+                <div class="spec"><span>Loại xe</span><strong th:text="${vehicleModel.category.categoryName}"></strong></div>
+                <div class="spec"><span>Số chỗ</span><strong th:text="|${vehicleModel.seatCount} chỗ|"></strong></div>
+                <div class="spec"><span>Số xe tại trạm</span><strong th:text="|${#lists.size(vehicles)} xe|"></strong></div>
+            </div>
+            <p class="detail-desc" th:if="${!#strings.isEmpty(vehicleModel.description)}" th:text="${vehicleModel.description}"></p>
 
-        <div class="ev-vehicle-filters" role="group" aria-label="Lọc xe theo trạng thái" hidden th:if="${!#lists.isEmpty(vehicles)}">
-            <button class="ev-filter is-active" type="button" data-vehicle-category="" aria-pressed="true" aria-controls="model-vehicles">Tất cả xe</button>
-            <button class="ev-filter" type="button" data-vehicle-category="Available" aria-pressed="false" aria-controls="model-vehicles">Sẵn sàng</button>
-            <button class="ev-filter" type="button" data-vehicle-category="Booked" aria-pressed="false" aria-controls="model-vehicles">Đã đặt</button>
-            <button class="ev-filter" type="button" data-vehicle-category="Rented" aria-pressed="false" aria-controls="model-vehicles">Đang cho thuê</button>
-            <button class="ev-filter" type="button" data-vehicle-category="Maintenance" aria-pressed="false" aria-controls="model-vehicles">Đang bảo trì</button>
-        </div>
-        <p class="ev-catalog-status" role="status" aria-live="polite" th:if="${!#lists.isEmpty(vehicles)}" th:text="|${#lists.size(vehicles)} xe|"></p>
-        <div class="home-empty-state" th:if="${#lists.isEmpty(vehicles)}">
-            <p>Chưa có xe thuộc mẫu này tại các trạm đang hoạt động.</p>
-        </div>
+            <section id="vehicle-list" class="card card-pad detail-vehicles" aria-labelledby="model-vehicles-title" data-item-label="xe">
+                <h2 id="model-vehicles-title">Xe đang có tại các trạm</h2>
+                <p class="muted small">Trạng thái hiện tại. Chọn lịch bên phải để kiểm tra xe trống đúng thời gian bạn cần.</p>
 
-        <p class="home-empty-state ev-filter-empty" hidden>Chưa có xe ở trạng thái này. Bạn hãy chọn trạng thái khác.</p>
-        <div id="model-vehicles" class="vehicle-grid">
-            <article class="vehicle-card" th:each="vehicle : ${vehicles}" th:attr="data-category-id=${vehicle.vehicleStatus}">
-                <div class="vehicle-media">
-                    <img th:if="${!#strings.isEmpty(vehicleModel.imageUrl)}" th:src="@{${vehicleModel.imageUrl}}" th:alt="${vehicleModel.modelName}" loading="lazy">
-                    <span class="home-image-placeholder" th:if="${#strings.isEmpty(vehicleModel.imageUrl)}">Chưa có ảnh</span>
+                <div class="chips ev-vehicle-filters" role="group" aria-label="Lọc xe theo trạng thái" hidden th:if="${!#lists.isEmpty(vehicles)}">
+                    <button class="chip ev-filter is-active" type="button" data-vehicle-category="" aria-pressed="true" aria-controls="model-vehicles">Tất cả</button>
+                    <button class="chip ev-filter" type="button" data-vehicle-category="AVAILABLE" aria-pressed="false" aria-controls="model-vehicles">Sẵn sàng</button>
+                    <button class="chip ev-filter" type="button" data-vehicle-category="BOOKED" aria-pressed="false" aria-controls="model-vehicles">Đã đặt</button>
+                    <button class="chip ev-filter" type="button" data-vehicle-category="RENTED" aria-pressed="false" aria-controls="model-vehicles">Đang cho thuê</button>
+                    <button class="chip ev-filter" type="button" data-vehicle-category="MAINTENANCE" aria-pressed="false" aria-controls="model-vehicles">Đang bảo trì</button>
                 </div>
-                <div class="vehicle-info">
-                    <div class="ev-card-heading">
+                <p class="muted small ev-catalog-status" role="status" aria-live="polite" th:if="${!#lists.isEmpty(vehicles)}" th:text="|${#lists.size(vehicles)} xe|"></p>
+                <p class="empty-state" th:if="${#lists.isEmpty(vehicles)}">Chưa có xe thuộc mẫu này tại các trạm đang hoạt động.</p>
+                <p class="empty-state ev-filter-empty" hidden>Chưa có xe ở trạng thái này. Bạn hãy chọn trạng thái khác.</p>
+
+                <div id="model-vehicles" class="station-list">
+                    <div class="station-row vehicle-card" th:each="vehicle : ${vehicles}"
+                         th:with="status=${#strings.toUpperCase(vehicle.vehicleStatus)}, battery=${#numbers.formatDecimal(vehicle.batteryLevel ?: 0, 1, 0)}"
+                         th:attr="data-category-id=${status}">
                         <div>
-                            <h3 th:text="${vehicle.licensePlate}"></h3>
-                            <p class="ev-card-category" th:text="${vehicleModel.modelName}"></p>
+                            <strong th:text="${vehicle.station.stationName}">Trạm</strong> · <span class="muted" th:text="${vehicle.licensePlate}"></span>
+                            <p class="muted small">
+                                <span th:text="${vehicle.station.stationAddress}"></span>
+                                <span th:text="|· Màu ${#strings.isEmpty(vehicle.color) ? 'chưa cập nhật' : vehicle.color}|"></span>
+                            </p>
                         </div>
-                        <p class="ev-vehicle-status" th:attr="data-status=${vehicle.vehicleStatus}" th:switch="${vehicle.vehicleStatus}">
-                            <span th:case="'Available'">Sẵn sàng</span>
-                            <span th:case="'Booked'">Đã đặt</span>
-                            <span th:case="'Rented'">Đang cho thuê</span>
-                            <span th:case="'Maintenance'">Đang bảo trì</span>
-                            <span th:case="*" th:text="${vehicle.vehicleStatus}"></span>
-                        </p>
-                    </div>
-
-                    <dl class="model-vehicle-details">
-                        <dt>Màu sắc</dt>
-                        <dd th:text="${#strings.isEmpty(vehicle.color)
-                            ? 'Chưa cập nhật' : vehicle.color}"></dd>
-
-                        <dt>Mức pin</dt>
-                        <dd th:text="|${vehicle.batteryLevel}%|"></dd>
-
-                        <dt>Trạm xe</dt>
-                        <dd th:text="${vehicle.station.stationName}"></dd>
-
-                    </dl>
-                    <div class="home-card-price">
-                        <a class="btn-ghost model-card-action" th:href="@{/vehicles(bookModelId=${vehicleModel.modelId},stationId=${vehicle.station.stationId})}">Kiểm tra lịch thuê tại trạm</a>
+                        <div class="battery"><span class="battery-bar"><i th:style="|width:${battery}%|"></i></span><span th:text="|${battery}%|"></span></div>
+                        <th:block th:switch="${status}">
+                            <span th:case="'AVAILABLE'" class="badge badge-green">Sẵn sàng</span>
+                            <span th:case="'BOOKED'" class="badge badge-amber">Đã đặt</span>
+                            <span th:case="'RENTED'" class="badge badge-blue">Đang cho thuê</span>
+                            <span th:case="'MAINTENANCE'" class="badge badge-gray">Đang bảo trì</span>
+                            <span th:case="*" class="badge badge-gray" th:text="${vehicle.vehicleStatus}"></span>
+                        </th:block>
                     </div>
                 </div>
-            </article>
+            </section>
         </div>
-    </section>
+
+        <aside class="card card-pad sticky" aria-label="Giá và đặt xe">
+            <p class="muted small">Giá thuê</p>
+            <p th:if="${dailyRate != null}">
+                <span class="price-big" th:text="|${#numbers.formatDecimal(dailyRate, 1, 'POINT', 0, 'COMMA')}đ|"></span> <span class="muted">/ngày</span>
+            </p>
+            <p class="price-big" th:if="${dailyRate == null}">Chưa có giá thuê</p>
+
+            <p class="empty-state" th:if="${#lists.isEmpty(stations)}">Mẫu xe này hiện chưa mở đặt tại trạm nào.</p>
+            <form class="stack booking-quote" method="get" th:action="@{/vehicles}" th:unless="${#lists.isEmpty(stations)}"
+                  th:attr="data-daily-rate=${dailyRate}">
+                <input type="hidden" name="bookModelId" th:value="${vehicleModel.modelId}">
+                <input type="hidden" name="checkAvailability" value="true">
+                <div class="field">
+                    <label for="stationId">Trạm nhận và trả xe</label>
+                    <select class="input" id="stationId" name="stationId" required>
+                        <option value="">Chọn trạm</option>
+                        <option th:each="station : ${stations}" th:value="${station.stationId}" th:text="${station.stationName}"></option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="startAt">Nhận xe</label>
+                    <input class="input" type="datetime-local" id="startAt" name="startAt" required>
+                </div>
+                <div class="field">
+                    <label for="endAt">Trả xe</label>
+                    <input class="input" type="datetime-local" id="endAt" name="endAt" required>
+                </div>
+                <div class="rows" th:if="${dailyRate != null}">
+                    <div class="row"><span data-quote-days>Số ngày thuê</span><span data-quote-subtotal>—</span></div>
+                    <div class="row total"><span>Tạm tính</span><span data-quote-total>—</span></div>
+                </div>
+                <button class="btn btn-primary btn-block" type="submit" th:disabled="${dailyRate == null}">Đặt xe này</button>
+                <p class="muted small">Số ngày làm tròn lên theo mỗi 24 giờ. Giá chốt khi xác nhận đơn.</p>
+            </form>
+        </aside>
+    </div>
+</div>
 </main>
 <footer th:replace="~{home :: customer-footer(true)}"></footer>
 <script th:src="@{/js/vehicle-search.js}" defer></script>
+<script th:src="@{/js/rental-picker.js}" defer></script>
+<script>
+// Tạm tính trên trang, chỉ để tham khảo; giá chốt do server tính khi xác nhận đơn.
+(() => {
+    const form = document.querySelector(".booking-quote");
+    const rate = Number(form?.dataset.dailyRate);
+    if (!form || !rate) return;
+    const money = n => n.toLocaleString("vi-VN") + "đ";
+    const update = () => {
+        const ms = new Date(form.endAt.value) - new Date(form.startAt.value);
+        const days = ms > 0 ? Math.ceil(ms / 86400000) : 0;
+        form.querySelector("[data-quote-days]").textContent = days ? `${money(rate)} × ${days} ngày` : "Số ngày thuê";
+        form.querySelector("[data-quote-subtotal]").textContent = days ? money(rate * days) : "—";
+        form.querySelector("[data-quote-total]").textContent = days ? money(rate * days) : "—";
+    };
+    form.startAt.addEventListener("input", update);
+    form.endAt.addEventListener("input", update);
+    update();
+})();
+</script>
 </body>
 </html>

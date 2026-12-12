@@ -18,7 +18,10 @@ import com.example.QuanLyChoThueXeDien.returning.dtos.ReturnRentalDTO;
 import com.example.QuanLyChoThueXeDien.returning.entities.ReturningReport;
 import com.example.QuanLyChoThueXeDien.returning.repositories.ReturningReportRepository;
 import com.example.QuanLyChoThueXeDien.vehicle.entities.Vehicle;
+import com.example.QuanLyChoThueXeDien.maintenance.repositories.VehicleMaintenanceRepository;
+import com.example.QuanLyChoThueXeDien.maintenance.services.MaintenanceNotificationService;
 import com.example.QuanLyChoThueXeDien.vehicle.repositories.VehicleRepository;
+import com.example.QuanLyChoThueXeDien.vehicle.service.VehicleStatusService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import lombok.RequiredArgsConstructor;
@@ -50,6 +53,9 @@ public class StaffReturnService {
     private final PaymentService paymentService;
     private final RentalClock clock;
     private final EntityManager em;
+    private final VehicleMaintenanceRepository maintenances;
+    private final VehicleStatusService vehicleStatuses;
+    private final MaintenanceNotificationService maintenanceNotifications;
 
     // ==================== DANH SÁCH ====================
 
@@ -313,17 +319,24 @@ public class StaffReturnService {
         boolean damaged = ReturningReport.DAMAGED.equals(report.getVehicleCondition());
         boolean lowBattery = report.getBatteryLevel().compareTo(MIN_BATTERY_TO_RENT) < 0;
         if (damaged || lowBattery) {
-            if (vehicles.findOpenMaintenanceIdsForPickup(vehicleId).isEmpty()) {
-                String reason = damaged ? "Hư hỏng khi trả xe đơn #" + rental.getRentalId()
-                                        : "Pin dưới 80% khi trả xe đơn #" + rental.getRentalId();
-                vehicles.openMaintenance(vehicleId,
+            if (maintenances.findOpenMaintenanceIdsForPickup(vehicleId).isEmpty()) {
+                String battery = report.getBatteryLevel().stripTrailingZeros().toPlainString();
+                String reason = !damaged ? "Pin dưới 80% khi trả xe đơn #" + rental.getRentalId()
+                        : lowBattery ? "Hư hỏng khi trả xe đơn #" + rental.getRentalId() + "; pin " + battery + "%"
+                        : "Hư hỏng khi trả xe đơn #" + rental.getRentalId();
+                maintenances.openMaintenance(vehicleId,
                         extraFees.findIncidentId(rental.getRentalId()).orElse(null), reason, now);
+                maintenanceNotifications.notifyStationAndAdmins(rental.getVehicle(),
+                        report.getStaff().getAccount().getAccountId(),
+                        "Mở phiếu bảo trì khi trả xe",
+                        "Xe " + MaintenanceNotificationService.describe(rental.getVehicle()) + " vào bảo trì: "
+                                + reason + ". Người tiếp nhận: Staff " + report.getStaff().getFullName() + ".",
+                        now);
             }
             return "Maintenance";
         }
 
-        List<String> otherStatuses = rentals.findOtherPickupStatuses(vehicleId, rental.getRentalId());
-        return otherStatuses.contains("BOOKED") ? "Booked" : "Available";
+        return vehicleStatuses.recalculateVehicleStatus(rental.getVehicle(), rental.getRentalId());
     }
 
     private void saveHistory(Rental rental, LicenseVerifier staff, LocalDateTime now) {

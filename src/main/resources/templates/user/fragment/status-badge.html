@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- data-status dùng cho tab lọc ở trang Đơn của tôi -->
+<th:block th:fragment="rentalStatus(rental, activeHold)">
+    <th:block th:if="${rental.pending}">
+        <span th:if="${activeHold}" class="badge badge-amber" data-status="pending">Chờ thanh toán</span>
+        <span th:unless="${activeHold}" class="badge badge-gray" data-status="cancelled">Hết hạn giữ lịch</span>
+    </th:block>
+    <th:block th:unless="${rental.pending}" th:switch="${rental.status == null ? '' : #strings.toUpperCase(rental.status)}">
+        <span th:case="'BOOKED'" class="badge badge-green" data-status="booked">Đã đặt</span>
+        <span th:case="'RENTED'" class="badge badge-blue" data-status="rented">Đang thuê</span>
+        <span th:case="'COMPLETED'" class="badge badge-gray" data-status="done">Hoàn tất</span>
+        <span th:case="'CANCELLED'" class="badge badge-red" data-status="cancelled">Đã hủy</span>
+        <span th:case="'NO_SHOW'" class="badge badge-red" data-status="cancelled">Không đến nhận xe</span>
+        <span th:case="*" class="badge badge-gray" data-status="all" th:text="${rental.status}"></span>
+    </th:block>
+</th:block>
+</body>
+</html>

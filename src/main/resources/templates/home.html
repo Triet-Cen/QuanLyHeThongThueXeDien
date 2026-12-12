@@ -5,329 +5,239 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title th:text="${cataloguePage ? 'Mẫu xe điện | E-Vehicle Rental' : 'Trang chủ | E-Vehicle Rental'}">Trang chủ | E-Vehicle Rental</title>
-    <link rel="stylesheet" th:href="@{/css/customer.css}">
-    <link rel="stylesheet" th:href="@{/css/home.css}">
+    <link rel="stylesheet" th:href="@{/css/customer-v2.css}">
 </head>
-<body class="customer-page home-page ev-home" th:classappend="${cataloguePage ? 'ev-catalog-page' : ''}">
+<body class="home-page ev-home" th:classappend="${cataloguePage ? 'ev-catalog-page' : ''}">
 
-<nav class="customer-navbar" aria-label="Điều hướng chính" th:fragment="customer-navigation(cataloguePage, searchAttempted)">
-    <a class="brand-link" th:href="@{/home}" aria-label="E-Vehicle Rental — Trang chủ">
-        <span class="brand-logo">
-            <img th:src="@{/images/logo/logo.png}" alt="E-Vehicle Rental">
-        </span>
-        <span class="ev-brand-name">E-Vehicle Rental</span>
-    </a>
-
-    <div class="customer-menu">
-        <a sec:authorize="hasRole('STAFF')" th:href="@{/staff/licenses}">Xác minh GPLX</a>
-        <a th:href="@{/home}" th:classappend="${cataloguePage ? '' : 'active'}"
-           th:attr="aria-current=${cataloguePage ? null : 'page'}">Trang chủ</a>
-        <a th:href="@{/home(view='vehicles')}" th:classappend="${cataloguePage ? 'active' : ''}"
-           th:attr="aria-current=${cataloguePage ? 'page' : null}">Mẫu xe điện</a>
-        <a th:if="${searchAttempted != true}" th:href="@{/home#how-it-works}">Cách thuê xe</a>
-        <a sec:authorize="hasRole('CUSTOMER')" th:href="@{/bookings}">Đơn của tôi</a>
-        <a sec:authorize="hasRole('CUSTOMER')" class="nav-user" th:href="@{/profile}"
-           th:text="${email}" title="Mở hồ sơ của tôi">Hồ sơ của tôi</a>
-
-        <a sec:authorize="isAnonymous()" th:href="@{/login}">Đăng nhập</a>
-        <form sec:authorize="isAuthenticated()" th:action="@{/logout}" method="post">
-            <button type="submit" class="btn-ghost">Đăng xuất</button>
-        </form>
+<header class="site-header" th:fragment="customer-navigation(cataloguePage, searchAttempted)">
+    <div class="container">
+        <a class="logo" th:href="@{/home}" aria-label="E-Vehicle Rental — Trang chủ"><span class="logo-mark">EV</span>E-Vehicle Rental</a>
+        <nav class="nav" aria-label="Điều hướng chính">
+            <a sec:authorize="hasRole('STAFF')" th:href="@{/staff/licenses}">Xác minh GPLX</a>
+            <a th:href="@{/home}" th:classappend="${cataloguePage == false ? 'active' : ''}"
+               th:attr="aria-current=${cataloguePage == false ? 'page' : null}">Trang chủ</a>
+            <a th:href="@{/home(view='vehicles')}" th:classappend="${cataloguePage == true ? 'active' : ''}"
+               th:attr="aria-current=${cataloguePage == true ? 'page' : null}">Mẫu xe</a>
+            <a th:if="${searchAttempted != true}" th:href="@{/home#how-it-works}">Cách thuê</a>
+            <a sec:authorize="hasRole('CUSTOMER')" th:href="@{/bookings}">Đơn của tôi</a>
+        </nav>
+        <div class="header-actions">
+            <a sec:authorize="hasRole('CUSTOMER')" class="user-chip" th:href="@{/profile}" title="Mở hồ sơ của tôi">
+                <span class="avatar" th:text="${#strings.isEmpty(email) ? 'KH' : #strings.toUpperCase(#strings.substring(email, 0, 1))}">KH</span>
+                <span class="name" th:text="${#strings.isEmpty(email) ? 'Hồ sơ của tôi' : email}">Hồ sơ của tôi</span>
+            </a>
+            <a sec:authorize="isAnonymous()" class="btn btn-primary btn-sm" th:href="@{/login}">Đăng nhập</a>
+            <form sec:authorize="isAuthenticated()" th:action="@{/logout}" method="post">
+                <button type="submit" class="btn btn-outline btn-sm">Đăng xuất</button>
+            </form>
+        </div>
     </div>
-</nav>
+</header>
 
-<main class="customer-container home-container">
-    <div class="ev-hero-grid" th:if="${!cataloguePage}">
-    <section class="hero-section" aria-labelledby="home-title">
-        <img class="ev-hero-car" th:src="@{/images/vehicles/vinfast-vf6.png}" alt="" aria-hidden="true" fetchpriority="high">
-
-        <div class="hero-content">
-            <p class="home-eyebrow">E-Vehicle Rental</p>
-            <h1 id="home-title" class="hero-title">
-                Thuê xe điện linh hoạt
-                <span class="highlight">cho mọi hành trình</span>
-            </h1>
-
-            <p class="hero-copy hero-description">
-                Khám phá các mẫu xe điện phù hợp với chuyến đi của bạn.
-            </p>
-
-            <div class="hero-actions">
-                <a class="btn-gold" href="#vehicle-search">Tìm xe theo lịch <span aria-hidden="true">↓</span></a>
-                <a class="btn-ghost" th:if="${searchAttempted != true}" th:href="@{/home(view='vehicles')}">Xem mẫu xe <span aria-hidden="true">↗</span></a>
-            </div>
-        </div>
-    </section>
-
-    <section id="vehicle-search" class="glass-card vehicle-section search-section" aria-labelledby="search-title">
-        <div class="section-head">
-            <div>
-                <p class="home-eyebrow">Lên kế hoạch chuyến đi</p>
-                <h2 id="search-title">Tìm xe cho chuyến đi</h2>
-            </div>
-            <p class="home-section-description">Chọn trạm và thời gian để kiểm tra xe còn lịch. Hai lượt thuê cùng xe phải cách nhau ít nhất 24 giờ để kiểm tra, sạc và bảo trì. Các mục có dấu * là bắt buộc.</p>
-        </div>
-
-        <form class="vehicle-search-form" method="get" th:action="@{/vehicles#vehicle-search}" th:object="${searchForm}">
-            <div class="search-errors" role="alert" th:if="${searchAttempted == true and #fields.hasAnyErrors()}">
-                <strong>Vui lòng kiểm tra lại tiêu chí tìm kiếm</strong>
-                <ul><li th:each="error : ${#fields.allErrors()}" th:text="${error}"></li></ul>
-            </div>
-
-            <div class="search-field search-station">
-                <label for="stationId">Trạm nhận xe <span aria-hidden="true">*</span></label>
-                <select th:field="*{stationId}" required
-                        th:attr="aria-invalid=${searchAttempted == true and #fields.hasErrors('stationId')}">
-                    <option value="">Chọn trạm nhận xe</option>
-                    <option th:each="station : ${stations}" th:value="${station.stationId}" th:text="${station.stationName}"></option>
-                </select>
-            </div>
-            <div class="search-field">
-                <label for="startAt">Ngày giờ nhận xe <span aria-hidden="true">*</span></label>
-                <input type="datetime-local" step="1" th:field="*{startAt}" required
-                       th:attr="aria-invalid=${searchAttempted == true and #fields.hasErrors('startAt')}"
-                       aria-describedby="search-time-note">
-            </div>
-            <div class="search-field">
-                <label for="endAt">Ngày giờ trả xe <span aria-hidden="true">*</span></label>
-                <input type="datetime-local" step="1" th:field="*{endAt}" required
-                       th:attr="aria-invalid=${searchAttempted == true and #fields.hasErrors('endAt')}"
-                       aria-describedby="search-time-note">
-            </div>
-            <div class="search-field">
-                <label for="categoryId">Loại xe <span class="search-optional">Tùy chọn</span></label>
-                <select th:field="*{categoryId}">
-                    <option value="">Tất cả loại xe</option>
-                    <option th:each="category : ${categories}" th:value="${category.categoryId}" th:text="${category.categoryName}"></option>
-                </select>
-            </div>
-            <div class="search-field">
-                <label for="modelId">Mẫu xe <span class="search-optional">Tùy chọn</span></label>
-                <select th:field="*{modelId}">
-                    <option value="">Tất cả mẫu xe</option>
-                    <option th:each="item : ${searchModels}" th:value="${item.modelId}"
-                            th:attr="data-category=${item.category.categoryId}" th:text="${item.modelName}"></option>
-                </select>
-            </div>
-            <div class="search-actions">
-                <button type="submit" class="search-submit">Tìm xe <span aria-hidden="true">→</span></button>
-                <a class="search-clear" th:href="@{/home#vehicle-search}">Xóa bộ lọc</a>
-            </div>
-            <p class="search-note" id="search-time-note">Thời gian theo giờ Việt Nam (UTC+7). Kết quả tìm kiếm không giữ xe.</p>
-        </form>
-    </section>
-    </div>
-
-    <section class="ev-benefits" aria-label="Cùng bạn trên mọi hành trình" th:if="${searchAttempted != true and !cataloguePage}">
-        <article>
-            <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M36 19c0 9-12 21-12 21S12 28 12 19a12 12 0 1 1 24 0Z"/><circle cx="24" cy="19" r="4"/><path d="M13 35c-5 1-8 3-8 5 0 4 9 6 19 6s19-2 19-6c0-2-3-4-8-5"/></svg>
-            <h2>Chọn trạm thuận tiện</h2>
-            <p>Tìm xe tại trạm phù hợp với điểm khởi hành và lịch trình của bạn.</p>
-        </article>
-        <article>
-            <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="m9 20 4-10h22l4 10M6 20h36v17H6zM17 10v10m14-10v10M6 29h36"/><circle cx="13" cy="37" r="4" fill="white"/><circle cx="35" cy="37" r="4" fill="white"/><path d="M11 25h6m14 0h6"/></svg>
-            <h2>Hành trình êm ái</h2>
-            <p>Khám phá các mẫu xe điện, từ di chuyển hằng ngày đến những chuyến đi xa.</p>
-        </article>
-        <article>
-            <svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M39 16V8H8a4 4 0 0 0-4 4v27a4 4 0 0 0 4 4h35V16H8a4 4 0 0 1 0-8"/><path d="M43 25H31a5 5 0 0 0 0 10h12"/><circle cx="32" cy="30" r="1"/></svg>
-            <h2>Giá thuê rõ ràng</h2>
-            <p>Xem giá theo ngày và chi phí ước tính khi tìm xe theo thời gian thuê.</p>
-        </article>
-    </section>
-
-    <section id="how-it-works" class="ev-how" aria-labelledby="how-title" th:if="${searchAttempted != true and !cataloguePage}">
-        <div class="ev-how-image">
-            <span class="ev-image-label">ĐIỆN HÓA MỌI HÀNH TRÌNH</span>
-            <img th:src="@{/images/vehicles/vinfast-vf8.png}" alt="Xe điện VinFast VF 8" loading="lazy">
-            <p>Chuyến đi của bạn.<br><strong>Lựa chọn xanh hơn.</strong></p>
-        </div>
-        <div class="ev-steps">
-            <p class="home-eyebrow">Đơn giản từ bước đầu tiên</p>
-            <h2 id="how-title">Sẵn sàng cho<br>hành trình tiếp theo</h2>
-            <ol>
-                <li><h3>Chọn trạm và lịch thuê</h3><p>Nhập trạm nhận xe, ngày giờ nhận và trả xe trong khung tìm kiếm.</p></li>
-                <li><h3>Tìm mẫu xe phù hợp</h3><p>Khám phá thông tin mẫu xe, số chỗ ngồi và mức giá cho chuyến đi.</p></li>
-                <li><h3>Kiểm tra và đặt xe</h3><p>Xem xe phù hợp với lịch đã chọn và tiếp tục các bước đặt xe.</p></li>
-                <li><h3>Nhận xe tại trạm</h3><p>Theo dõi thông tin đơn thuê của bạn và đến trạm để làm thủ tục nhận xe.</p></li>
-            </ol>
-        </div>
-    </section>
-
-    <section class="glass-card vehicle-section search-results" th:if="${searchSucceeded == true}" aria-labelledby="search-results-title" aria-live="polite">
-        <div class="section-head">
-            <div>
-                <p class="home-eyebrow">Dành cho hành trình của bạn</p>
-                <h2 id="search-results-title">Kết quả tìm kiếm <span class="search-count" th:text="${#lists.size(searchResults)}"></span></h2>
-            </div>
-            <p class="home-section-description search-period">
-                <span th:text="${#temporals.format(searchForm.startAt, 'HH:mm:ss · dd/MM/yyyy')}"></span>
-                <span aria-hidden="true">→</span>
-                <span th:text="${#temporals.format(searchForm.endAt, 'HH:mm:ss · dd/MM/yyyy')}"></span>
-            </p>
-        </div>
-        <div class="home-empty-state" th:if="${#lists.isEmpty(searchResults)}">
-            <p>Không có xe phù hợp</p>
-            <span>Bạn thử đổi trạm, thời gian hoặc bỏ bớt bộ lọc nhé.</span>
-            <a class="btn-ghost search-edit" href="#vehicle-search">Điều chỉnh tìm kiếm</a>
-        </div>
-        <div class="vehicle-grid">
-            <article class="vehicle-card" th:each="result : ${searchResults}">
-                <div class="vehicle-media">
-                    <img th:if="${!#strings.isEmpty(result.imageUrl)}" th:src="@{${result.imageUrl}}" th:alt="${result.modelName}" loading="lazy">
-                    <span class="home-image-placeholder" th:if="${#strings.isEmpty(result.imageUrl)}">Chưa có ảnh</span>
-                </div>
-                <div class="vehicle-info">
-                    <p class="search-category" th:text="${result.categoryName}"></p>
-                    <h3 th:text="${result.modelName}"></h3>
-                    <p th:text="|Mã xe: XE${result.vehicleId} · Biển số: ${result.licensePlate}|"></p>
-                    <p class="muted" th:text="|${result.brand} · ${result.seatCount} chỗ|"></p>
-                    <p class="search-card-station"><span>Trạm nhận</span><strong th:text="${result.stationName}"></strong></p>
-                    <div class="home-card-price search-quote">
-                        <div th:if="${result.priceError == null}">
-                            <p class="vehicle-price" th:text="|${#numbers.formatDecimal(result.dailyRate, 1, 'POINT', 2, 'COMMA')} đ/ngày|"></p>
-                            <p class="search-days" th:text="|${result.rentalDays} ngày thuê|"></p>
-                            <div class="search-total"><span>Ước tính</span><strong th:text="|${#numbers.formatDecimal(result.estimatedAmount, 1, 'POINT', 0, 'COMMA')} đ|"></strong></div>
-                            <a class="btn-ghost" th:href="@{/vehicles(selectVehicleId=${result.vehicleId},stationId=${searchForm.stationId},categoryId=${searchForm.categoryId},modelId=${searchForm.modelId},startAt=${searchForm.startAt},endAt=${searchForm.endAt})}">Xem chi tiết và đặt xe</a>
-                        </div>
-                        <div class="search-price-unavailable" th:if="${result.priceError != null}">
-                            <strong>Chưa thể báo giá</strong>
-                            <p th:text="${result.priceError}"></p>
-                            <span th:text="|Thời lượng: ${result.rentalDays} ngày thuê|"></span>
-                        </div>
-                    </div>
-                </div>
-            </article>
-        </div>
-        <p class="search-note" th:unless="${#lists.isEmpty(searchResults)}">Mỗi thẻ là một xe phù hợp với lịch bạn chọn. Số ngày tính thuê được làm tròn lên theo mỗi 24 giờ.</p>
-    </section>
-
-    <section id="vehicle-list" th:if="${searchAttempted != true}" class="glass-card vehicle-section"
-             th:attr="aria-labelledby=${cataloguePage ? 'vehicle-catalog-title' : 'vehicle-list-title'}">
-        <div class="section-head ev-catalog-heading">
-            <div>
-                <p class="home-eyebrow" th:unless="${cataloguePage}">Khám phá bộ sưu tập</p>
-                <h1 id="vehicle-catalog-title" th:if="${cataloguePage}">Chọn mẫu xe điện của bạn</h1>
-                <h2 id="vehicle-list-title" th:unless="${cataloguePage}">Chọn mẫu xe cho hành trình của bạn</h2>
-            </div>
-            <p class="home-section-description">Chọn mẫu xe để đặt theo lịch của bạn.</p>
-        </div>
-
-        <div class="ev-vehicle-filters" role="group" aria-label="Lọc mẫu xe theo loại" hidden
-             th:if="${!#lists.isEmpty(vehicleModels)}">
-            <button class="ev-filter is-active" type="button" data-vehicle-category="" aria-pressed="true" aria-controls="model-catalog">Tất cả xe</button>
-            <button class="ev-filter" type="button" th:each="category : ${categories}"
-                    th:attr="data-vehicle-category=${category.categoryId}" aria-pressed="false" aria-controls="model-catalog">
-                <svg viewBox="0 0 32 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m5 10 3-6h14l4 6M3 10h26v8H3zM13 4v6m7-6v6"/><circle cx="8" cy="18" r="3"/><circle cx="24" cy="18" r="3"/></svg>
-                <span th:text="${category.categoryName}">Loại xe</span>
-            </button>
-        </div>
-        <p class="ev-catalog-status" role="status" aria-live="polite" th:if="${!#lists.isEmpty(vehicleModels)}"
-           th:text="|${#lists.size(vehicleModels)} mẫu xe điện|">Các mẫu xe điện</p>
-
-        <div class="home-empty-state" th:if="${#lists.isEmpty(vehicleModels)}">
-            <p>Hiện chưa có mẫu xe để hiển thị.</p>
-            <span>Bạn có thể quay lại xem sau.</span>
-        </div>
-
-        <p class="home-empty-state ev-filter-empty" hidden>Chưa có mẫu xe thuộc loại này. Bạn hãy chọn loại xe khác.</p>
-
-        <div id="model-catalog" class="vehicle-grid">
-            <article class="vehicle-card"
-                     th:each="car : ${vehicleModels}"
-                     th:with="price=${dailyRates[car.modelId]}"
-                     th:attr="data-category-id=${car.category.categoryId}">
-
-                <div class="vehicle-media">
-                    <img th:if="${!#strings.isEmpty(car.imageUrl)}"
-                         th:src="@{${car.imageUrl}}"
-                         th:alt="${car.modelName}"
-                         loading="lazy">
-                    <span class="home-image-placeholder" th:if="${#strings.isEmpty(car.imageUrl)}">
-                        Chưa có ảnh
-                    </span>
-                </div>
-
-                <div class="vehicle-info">
-                    <div class="ev-card-heading">
-                        <div>
-                            <h3 th:text="${car.modelName}">VF 5</h3>
-                            <p class="ev-card-category"><span th:text="${car.category.categoryName}">Ô tô điện</span><span aria-hidden="true"> · </span><span th:text="${car.brand}">VinFast</span></p>
-                        </div>
-                        <p class="vehicle-price" th:if="${price != null}">
-                            <strong th:text="|${#numbers.formatDecimal(price, 1, 'POINT', 0, 'COMMA')} đ|">700.000 đ</strong>
-                            <span>/ ngày</span>
-                        </p>
-                    </div>
-
-                    <div class="ev-card-specs">
-                        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="m13 2-8 12h6l-1 8 9-13h-7z"/></svg>Xe điện</span>
-                        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="6" r="3"/><path d="M6 21v-4a6 6 0 0 1 12 0v4M4 21h16"/></svg><span th:text="|${car.seatCount} chỗ|">5 chỗ</span></span>
-                        <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 7h18v11H3zM7 7V4h10v3M7 12h10"/></svg>Theo ngày</span>
-                    </div>
-
-                    <div class="home-card-price">
-                        <a class="btn-gold model-card-action" th:href="@{/vehicles(bookModelId=${car.modelId})}">
-                            Đặt xe
-                        </a>
-                        <a class="btn-ghost model-card-action"
-                           th:href="@{/models/{id}(id=${car.modelId})}">
-                            Xem chi tiết
-                        </a>
-                        <p class="muted" th:if="${price == null}">
-                            Chưa có giá thuê áp dụng
-                        </p>
-                    </div>
-                </div>
-            </article>
-        </div>
-    </section>
-
-    <section class="ev-journey" aria-labelledby="journey-title" th:if="${searchAttempted != true and !cataloguePage}">
+<main>
+<section class="hero" th:if="${!cataloguePage}"><div class="container">
+    <div class="hero-grid">
         <div>
-            <p class="home-eyebrow">E-Vehicle Rental</p>
-            <h2 id="journey-title">Mỗi chuyến đi,<br>một trải nghiệm mới.</h2>
-            <p>Chọn xe điện yêu thích và lên lịch cho hành trình của bạn.</p>
-            <a class="btn-gold" href="#vehicle-search">Tìm xe ngay <span aria-hidden="true">→</span></a>
+            <h1 id="home-title">Thuê ô tô điện theo ngày, nhận xe ngay tại trạm</h1>
+            <p class="lead">Chọn trạm, xem giá trước khi đặt và thanh toán online qua VNPay.</p>
         </div>
-        <img th:src="@{/images/vehicles/vinfast-vf3.png}" alt="" aria-hidden="true" loading="lazy">
-    </section>
+        <div class="hero-img slider" data-slider data-interval="5000" aria-roledescription="carousel" aria-label="Xe nổi bật"
+             th:with="slideModels=${vehicleModels.?[imageUrl != null and imageUrl != '']}">
+            <figure class="slide" th:each="car, it : ${slideModels}" th:if="${it.index < 6}"
+                    th:classappend="${it.first ? 'active' : ''}" th:with="price=${dailyRates[car.modelId]}">
+                <img th:src="@{${car.imageUrl}}" th:alt="${car.modelName}" th:attr="loading=${it.first ? null : 'lazy'}">
+                <figcaption><strong th:text="${car.modelName}">VF 6</strong><span th:if="${price != null}" th:text="|${#numbers.formatDecimal(price, 1, 'POINT', 0, 'COMMA')}đ/ngày|"></span></figcaption>
+            </figure>
+            <figure class="slide active" th:if="${#lists.isEmpty(slideModels)}">
+                <img th:src="@{/images/vehicles/vinfast-vf6.png}" alt="" aria-hidden="true">
+            </figure>
+            <div class="dots" th:if="${#lists.size(slideModels) > 1}">
+                <button type="button" class="dot" th:each="car, it : ${slideModels}" th:if="${it.index < 6}"
+                        th:classappend="${it.first ? 'active' : ''}" th:attr="aria-label=|Xe ${it.count}|"></button>
+            </div>
+        </div>
+    </div>
+
+    <form id="vehicle-search" class="search-bar vehicle-search-form" method="get" th:action="@{/vehicles#vehicle-search}" th:object="${searchForm}">
+        <div class="search-errors full" role="alert" th:if="${searchAttempted == true and #fields.hasAnyErrors()}">
+            <strong>Vui lòng kiểm tra lại tiêu chí tìm kiếm</strong>
+            <ul><li th:each="error : ${#fields.allErrors()}" th:text="${error}"></li></ul>
+        </div>
+        <div class="field search-station">
+            <label for="stationId">Trạm nhận xe <span class="req" aria-hidden="true">*</span></label>
+            <select class="input" th:field="*{stationId}" required
+                    th:attr="aria-invalid=${searchAttempted == true and #fields.hasErrors('stationId')}">
+                <option value="">Chọn trạm nhận xe</option>
+                <option th:each="station : ${stations}" th:value="${station.stationId}" th:text="${station.stationName}"></option>
+            </select>
+        </div>
+        <div class="field">
+            <label for="categoryId">Loại xe <span class="opt">(tùy chọn)</span></label>
+            <select class="input" th:field="*{categoryId}">
+                <option value="">Tất cả loại xe</option>
+                <option th:each="category : ${categories}" th:value="${category.categoryId}" th:text="${category.categoryName}"></option>
+            </select>
+        </div>
+        <div class="field">
+            <label for="modelId">Mẫu xe <span class="opt">(tùy chọn)</span></label>
+            <select class="input" th:field="*{modelId}">
+                <option value="">Tất cả mẫu xe</option>
+                <option th:each="item : ${searchModels}" th:value="${item.modelId}"
+                        th:attr="data-category=${item.category.categoryId}" th:text="${item.modelName}"></option>
+            </select>
+        </div>
+        <div class="field">
+            <label for="startAt">Nhận xe <span class="req" aria-hidden="true">*</span></label>
+            <input class="input" type="datetime-local" id="startAt" name="startAt" th:value="${searchForm.startAt != null ? #temporals.format(searchForm.startAt, 'yyyy-MM-dd''T''HH:mm') : ''}" required
+                   th:attr="aria-invalid=${searchAttempted == true and #fields.hasErrors('startAt')}"
+                   aria-describedby="search-time-note">
+        </div>
+        <div class="field">
+            <label for="endAt">Trả xe <span class="req" aria-hidden="true">*</span></label>
+            <input class="input" type="datetime-local" id="endAt" name="endAt" th:value="${searchForm.endAt != null ? #temporals.format(searchForm.endAt, 'yyyy-MM-dd''T''HH:mm') : ''}" required
+                   th:attr="aria-invalid=${searchAttempted == true and #fields.hasErrors('endAt')}"
+                   aria-describedby="search-time-note">
+        </div>
+        <div class="search-actions">
+            <button type="submit" class="btn btn-primary">Tìm xe</button>
+            <a class="btn btn-outline" th:href="@{/home#vehicle-search}">Xóa bộ lọc</a>
+        </div>
+        <p class="search-note full" id="search-time-note">Giờ Việt Nam (UTC+7). Hai lượt thuê cùng xe cách nhau ít nhất 24 giờ. Kết quả tìm kiếm không giữ xe.</p>
+    </form>
+</div></section>
+
+<section class="section search-results" th:if="${searchSucceeded == true}" aria-labelledby="search-results-title" aria-live="polite"><div class="container">
+    <div class="section-head">
+        <div>
+            <h2 id="search-results-title">Kết quả tìm kiếm (<span th:text="${#lists.size(searchResults)}"></span>)</h2>
+            <p class="muted">
+                <span th:text="${#temporals.format(searchForm.startAt, 'HH:mm · dd/MM/yyyy')}"></span> →
+                <span th:text="${#temporals.format(searchForm.endAt, 'HH:mm · dd/MM/yyyy')}"></span>
+            </p>
+        </div>
+    </div>
+    <div class="card empty-state" th:if="${#lists.isEmpty(searchResults)}">
+        <p>Không có xe phù hợp</p>
+        <span>Bạn thử đổi trạm, thời gian hoặc bỏ bớt bộ lọc nhé.</span><br>
+        <a class="btn btn-outline" href="#vehicle-search">Điều chỉnh tìm kiếm</a>
+    </div>
+    <div class="car-grid">
+        <article class="card car-card" th:each="result : ${searchResults}">
+            <div class="car-img">
+                <img th:if="${!#strings.isEmpty(result.imageUrl)}" th:src="@{${result.imageUrl}}" th:alt="${result.modelName}" loading="lazy">
+                <span class="placeholder" th:if="${#strings.isEmpty(result.imageUrl)}">Chưa có ảnh</span>
+            </div>
+            <div class="car-body">
+                <div class="car-top"><div><h3 th:text="${result.modelName}"></h3><p class="muted small" th:text="${result.categoryName}"></p></div></div>
+                <div class="specs">
+                    <span th:text="|XE${result.vehicleId} · ${result.licensePlate}|"></span>
+                    <span th:text="|${result.brand} · ${result.seatCount} chỗ|"></span>
+                    <span th:text="|Trạm: ${result.stationName}|"></span>
+                </div>
+                <div class="price" th:if="${result.priceError == null}">
+                    <span th:text="|${result.rentalDays} ngày thuê|"></span>
+                    <strong>[[${#numbers.formatDecimal(result.dailyRate, 1, 'POINT', 0, 'COMMA')}]]đ<span>/ngày</span></strong>
+                </div>
+                <div class="quote-total" th:if="${result.priceError == null}">
+                    <span class="muted">Ước tính</span>
+                    <strong th:text="|${#numbers.formatDecimal(result.estimatedAmount, 1, 'POINT', 0, 'COMMA')}đ|"></strong>
+                </div>
+                <a class="btn btn-primary btn-block" th:if="${result.priceError == null}"
+                   th:href="@{/vehicles(selectVehicleId=${result.vehicleId},stationId=${searchForm.stationId},categoryId=${searchForm.categoryId},modelId=${searchForm.modelId},startAt=${searchForm.startAt},endAt=${searchForm.endAt})}">Xem chi tiết và đặt xe</a>
+                <div class="quote-error" th:if="${result.priceError != null}">
+                    <strong>Chưa thể báo giá</strong>
+                    <p th:text="${result.priceError}"></p>
+                    <span th:text="|Thời lượng: ${result.rentalDays} ngày thuê|"></span>
+                </div>
+            </div>
+        </article>
+    </div>
+    <p class="search-note" th:unless="${#lists.isEmpty(searchResults)}">Mỗi thẻ là một xe phù hợp với lịch bạn chọn. Số ngày thuê được làm tròn lên theo mỗi 24 giờ.</p>
+</div></section>
+
+<section class="section" th:if="${searchAttempted != true and !cataloguePage}" aria-labelledby="featured-title"><div class="container">
+    <div class="section-head">
+        <div><h2 id="featured-title">Mẫu xe nổi bật</h2><p class="muted">Giá thuê theo ngày.</p></div>
+        <a th:href="@{/home(view='vehicles')}" th:text="|Xem tất cả ${#lists.size(vehicleModels)} mẫu →|">Xem tất cả mẫu →</a>
+    </div>
+    <div class="card empty-state" th:if="${#lists.isEmpty(vehicleModels)}"><p>Hiện chưa có mẫu xe để hiển thị.</p></div>
+    <div class="car-grid">
+        <th:block th:each="car, it : ${vehicleModels}" th:if="${it.index < 4}">
+            <article th:replace="~{:: model-card(${car})}"></article>
+        </th:block>
+    </div>
+</div></section>
+
+<section id="vehicle-list" class="container" th:if="${cataloguePage}" aria-labelledby="vehicle-catalog-title">
+    <div class="page-head">
+        <h1 id="vehicle-catalog-title">Mẫu xe điện</h1>
+        <p>Chọn một mẫu để xem chi tiết hoặc đặt xe theo lịch của bạn.</p>
+    </div>
+    <div class="section-head">
+        <div class="chips ev-vehicle-filters" role="group" aria-label="Lọc mẫu xe theo loại" hidden
+             th:if="${!#lists.isEmpty(vehicleModels)}">
+            <button class="chip ev-filter is-active" type="button" data-vehicle-category="" aria-pressed="true" aria-controls="model-catalog">Tất cả</button>
+            <button class="chip ev-filter" type="button" th:each="category : ${categories}"
+                    th:attr="data-vehicle-category=${category.categoryId}" aria-pressed="false" aria-controls="model-catalog"
+                    th:text="${category.categoryName}">Loại xe</button>
+        </div>
+        <p class="muted ev-catalog-status" role="status" aria-live="polite" th:if="${!#lists.isEmpty(vehicleModels)}"
+           th:text="|${#lists.size(vehicleModels)} mẫu xe điện|">Các mẫu xe điện</p>
+    </div>
+    <div class="card empty-state" th:if="${#lists.isEmpty(vehicleModels)}">
+        <p>Hiện chưa có mẫu xe để hiển thị.</p><span>Bạn có thể quay lại xem sau.</span>
+    </div>
+    <p class="card empty-state ev-filter-empty" hidden>Chưa có mẫu xe thuộc loại này. Bạn hãy chọn loại xe khác.</p>
+    <div id="model-catalog" class="car-grid">
+        <th:block th:each="car : ${vehicleModels}"><article th:replace="~{:: model-card(${car})}"></article></th:block>
+    </div>
+</section>
+
+<section class="section" id="how-it-works" th:if="${searchAttempted != true and !cataloguePage}" aria-labelledby="how-title"><div class="container">
+    <div class="section-head"><h2 id="how-title">Thuê xe trong 3 bước</h2></div>
+    <div class="steps">
+        <div class="card card-pad step"><div class="step-num">1</div><h3>Chọn trạm và lịch</h3><p>Nhập trạm nhận xe, ngày giờ nhận và trả xe. Hệ thống chỉ hiện xe còn trống đúng lịch đó.</p></div>
+        <div class="card card-pad step"><div class="step-num">2</div><h3>Đặt và thanh toán</h3><p>Chọn xe phù hợp, xác nhận đơn và thanh toán qua VNPay.</p></div>
+        <div class="card card-pad step"><div class="step-num">3</div><h3>Nhận xe tại trạm</h3><p>Theo dõi đơn trong mục Đơn của tôi và đến trạm làm thủ tục nhận xe.</p></div>
+    </div>
+</div></section>
 </main>
 
-
-<footer class="home-footer" th:fragment="customer-footer(cataloguePage)">
-    <div class="customer-container">
-        <div class="home-footer-content">
-            <div class="home-footer-brand">
-                <a class="brand-link" th:href="@{/home}" aria-label="E-Vehicle Rental — Trang chủ">
-                    <span class="brand-logo">
-                        <img th:src="@{/images/logo/logo.png}" alt="E-Vehicle Rental" loading="lazy">
-                    </span>
-                </a>
-                <p>Thuê xe điện linh hoạt,<br>đồng hành cùng mỗi chuyến đi.</p>
-            </div>
-
-            <nav class="home-footer-links" aria-label="Khám phá">
-                <h2>Khám phá</h2>
-                <a th:href="@{/home(view='vehicles')}">Mẫu xe điện</a>
-                <a th:href="@{/home#vehicle-search}">Tìm xe theo lịch</a>
-            </nav>
-
-            <nav class="home-footer-links" aria-label="Tài khoản">
-                <h2>Tài khoản</h2>
-                <a sec:authorize="hasRole('CUSTOMER')" th:href="@{/profile}">Hồ sơ của tôi</a>
-                <a sec:authorize="isAnonymous()" th:href="@{/login}">Đăng nhập</a>
-                <a th:href="@{/home}">Trang chủ</a>
-            </nav>
-        </div>
-
-        <div class="home-footer-bottom">
-            <small>© E-Vehicle Rental</small>
-            <a th:href="${cataloguePage ? '#vehicle-catalog-title' : '#home-title'}">Về đầu trang <span aria-hidden="true">↑</span></a>
-        </div>
+<footer class="site-footer" th:fragment="customer-footer(cataloguePage)">
+    <div class="container">
+        <span>© E-Vehicle Rental · Thuê ô tô điện theo ngày</span>
+        <nav class="footer-links" aria-label="Liên kết cuối trang">
+            <a th:href="@{/home(view='vehicles')}">Mẫu xe</a>
+            <a th:href="@{/home#vehicle-search}">Tìm xe theo lịch</a>
+            <a sec:authorize="hasRole('CUSTOMER')" th:href="@{/profile}">Hồ sơ của tôi</a>
+            <a sec:authorize="isAnonymous()" th:href="@{/login}">Đăng nhập</a>
+            <a href="#">Về đầu trang ↑</a>
+        </nav>
     </div>
 </footer>
 
+<th:block th:remove="all">
+    <article class="card car-card vehicle-card" th:fragment="model-card(car)"
+             th:with="price=${dailyRates[car.modelId]}" th:attr="data-category-id=${car.category.categoryId}">
+        <div class="car-img">
+            <img th:if="${!#strings.isEmpty(car.imageUrl)}" th:src="@{${car.imageUrl}}" th:alt="${car.modelName}" loading="lazy">
+            <span class="placeholder" th:if="${#strings.isEmpty(car.imageUrl)}">Chưa có ảnh</span>
+        </div>
+        <div class="car-body">
+            <div class="car-top"><div><h3 th:text="${car.modelName}">VF 5</h3><p class="muted small" th:text="|${car.category.categoryName} · ${car.brand}|">Loại xe</p></div></div>
+            <div class="specs"><span th:text="|${car.seatCount} chỗ|">5 chỗ</span><span>Xe điện</span><span>Thuê theo ngày</span></div>
+            <div class="price" th:if="${price != null}"><span>Từ</span><strong>[[${#numbers.formatDecimal(price, 1, 'POINT', 0, 'COMMA')}]]đ<span>/ngày</span></strong></div>
+            <p class="price muted small" th:if="${price == null}">Chưa có giá thuê áp dụng</p>
+            <div class="car-actions">
+                <a class="btn btn-primary btn-sm" th:href="@{/vehicles(bookModelId=${car.modelId})}">Đặt xe</a>
+                <a class="btn btn-outline btn-sm" th:href="@{/models/{id}(id=${car.modelId})}">Xem chi tiết</a>
+            </div>
+        </div>
+    </article>
+</th:block>
+
 <script th:src="@{/js/vehicle-search.js}" defer></script>
+<script th:src="@{/js/rental-picker.js}" defer></script>
+<script th:src="@{/js/home-slider.js}" defer></script>
 </body>
 </html>

@@ -56,8 +56,10 @@
             <label class="admin-field">
                 <span>Mức pin (%)</span>
                 <input type="number" th:field="*{batteryLevel}"
-                       min="0" max="100" step="0.01" required>
+                       min="0" max="100" step="0.01" required
+                       th:readonly="${batteryLocked}">
                 <small th:errors="*{batteryLevel}"></small>
+                <small th:if="${batteryLocked}">Xe đang bảo trì: mức pin chỉ cập nhật khi hoàn tất phiếu bảo trì.</small>
             </label>
         </div>
 

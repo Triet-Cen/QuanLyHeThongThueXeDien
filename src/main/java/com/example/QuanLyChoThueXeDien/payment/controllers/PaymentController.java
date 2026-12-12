@@ -26,6 +26,7 @@ public class PaymentController {
                           Principal user, Model model, RedirectAttributes flash) {
         try {
             model.addAttribute("invoice",payments.getInvoice(user.getName(),id,fees));
+            model.addAttribute("email",user.getName());
 
             return "user/payment-invoice";
         } catch (BadSqlGrammarException failure) {
@@ -80,6 +81,7 @@ public class PaymentController {
     public String showPaymentResult(@RequestParam("vnp_TxnRef") String ref, Principal user,
                                     HttpServletRequest request, Model model) {
         model.addAttribute("result",payments.handleReturn(user.getName(),ref,request.getParameterMap()));
+        model.addAttribute("email",user.getName());
         return "user/payment-result";
     }
 

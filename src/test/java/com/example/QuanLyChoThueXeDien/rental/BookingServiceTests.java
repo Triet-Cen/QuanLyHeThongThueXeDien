@@ -11,6 +11,8 @@ import com.example.QuanLyChoThueXeDien.rental.repositories.*;
 import com.example.QuanLyChoThueXeDien.rental.services.*;
 import com.example.QuanLyChoThueXeDien.vehicle.entities.Vehicle;
 import com.example.QuanLyChoThueXeDien.vehicle.repositories.VehicleRepository;
+import com.example.QuanLyChoThueXeDien.vehicle.service.VehicleStatusService;
+import com.example.QuanLyChoThueXeDien.maintenance.repositories.VehicleMaintenanceRepository;
 import com.example.QuanLyChoThueXeDien.VehicleModel.entities.VehicleModel;
 import com.example.QuanLyChoThueXeDien.category.entities.VehicleCategory;
 import com.example.QuanLyChoThueXeDien.station.entities.Station;
@@ -28,6 +30,7 @@ class BookingServiceTests {
     AccountRepository accounts; CustomerProfileRepository customers; DrivingLicenseRepository licenses;
     VehicleRepository vehicles; RentalRepository rentals; CouponRepository coupons;
     RentalQuoteService pricing; EntityManager em; BookingService service;
+    VehicleStatusService vehicleStatuses; VehicleMaintenanceRepository maintenances; RentalRefundService refunds;
     Account account; CustomerProfile customer; DrivingLicense license; Vehicle vehicle; BookingForm form;
     final LocalDateTime now = LocalDateTime.of(2030, 1, 1, 8, 0);
 
@@ -37,7 +40,9 @@ class BookingServiceTests {
         rentals = mock(RentalRepository.class); coupons = mock(CouponRepository.class);
         pricing = mock(RentalQuoteService.class); em = mock(EntityManager.class);
         service = new BookingService(accounts, customers, licenses, vehicles, rentals, coupons, pricing,
-            new RentalClock(Clock.fixed(now.atZone(RentalClock.ZONE).toInstant(), RentalClock.ZONE)), em);
+            new RentalClock(Clock.fixed(now.atZone(RentalClock.ZONE).toInstant(), RentalClock.ZONE)), em,
+            vehicleStatuses = mock(VehicleStatusService.class), maintenances = mock(VehicleMaintenanceRepository.class),
+            refunds = mock(RentalRefundService.class));
         account = new Account(); account.setAccountId(1); account.setEmail("a"); account.setRole("CUSTOMER"); account.setStatus("ACTIVE");
         customer = new CustomerProfile(); customer.setCustomerId(1); customer.setAccount(account); customer.setPhone("0900000000");
         license = new DrivingLicense(); license.setLicenseClass("B"); license.setVerificationStatus(DrivingLicense.VERIFIED);
@@ -117,5 +122,78 @@ class BookingServiceTests {
         Rental rental = new Rental(); rental.setCustomer(owner); when(rentals.findById(8)).thenReturn(Optional.of(rental));
         assertThrows(ResponseStatusException.class, () -> service.cancel("a", 8));
         verifyNoInteractions(vehicles); verify(em, never()).persist(any());
+    }
+
+    // ==================== BR41: hủy do doanh nghiệp ====================
+
+    Rental bookedForCompanyCancel(LocalDateTime startAt) {
+        Account admin = new Account(); admin.setAccountId(2); admin.setEmail("admin"); admin.setRole("ADMIN"); admin.setStatus("ACTIVE");
+        when(accounts.findByEmail("admin")).thenReturn(Optional.of(admin));
+        Rental rental = new Rental(); rental.setRentalId(8); rental.setCustomer(customer); rental.setVehicle(vehicle);
+        rental.setPickupStation(vehicle.getStation()); rental.setStatus("BOOKED"); rental.setStartAt(startAt);
+        rental.setEndAt(startAt.plusDays(1)); vehicle.setVehicleStatus("Booked");
+        when(rentals.findById(8)).thenReturn(Optional.of(rental));
+        when(em.createNativeQuery(anyString())).thenAnswer(call -> {
+            String sql = call.getArgument(0);
+            jakarta.persistence.Query query = mock(jakarta.persistence.Query.class, RETURNS_SELF);
+            List<?> rows = sql.contains("giao_dich_thanh_toan") ? List.<Object>of(new Object[]{5, new BigDecimal("1200000")}) : List.of();
+            doReturn(rows).when(query).getResultList();
+            return query;
+        });
+        return rental;
+    }
+
+    @Test void companyCancelBeforePickupTimeIsRejected() {
+        Rental rental = bookedForCompanyCancel(now.plusHours(1));
+        when(maintenances.findOpenMaintenanceIdsForPickup(1)).thenReturn(List.of(7));
+        assertThrows(IllegalArgumentException.class, () -> service.cancelByCompany("admin", 8, "Xe hỏng"));
+        assertEquals("BOOKED", rental.getStatus()); verifyNoInteractions(refunds);
+    }
+
+    @Test void companyCancelWhenVehicleCanStillBeDeliveredIsRejected() {
+        Rental rental = bookedForCompanyCancel(now);
+        assertThrows(IllegalArgumentException.class, () -> service.cancelByCompany("admin", 8, "Xe hỏng"));
+        assertEquals("BOOKED", rental.getStatus()); verifyNoInteractions(refunds);
+    }
+
+    @Test void companyCancelAtPickupWithOpenMaintenanceCancelsAndCreatesFullRefund() {
+        Rental rental = bookedForCompanyCancel(now);
+        when(maintenances.findOpenMaintenanceIdsForPickup(1)).thenReturn(List.of(7));
+        when(refunds.createCompanyRefund(8, now)).thenReturn(Optional.of(new BigDecimal("1200000")));
+
+        assertEquals(Optional.of(new BigDecimal("1200000")), service.cancelByCompany("admin", 8, " Xe hỏng "));
+
+        assertEquals("CANCELLED", rental.getStatus());
+        verify(vehicleStatuses).recalculateVehicleStatus(vehicle, 8);
+        var persisted = org.mockito.ArgumentCaptor.forClass(Object.class);
+        verify(em, atLeastOnce()).persist(persisted.capture());
+        RentalHistory history = persisted.getAllValues().stream().filter(RentalHistory.class::isInstance)
+            .map(RentalHistory.class::cast).findFirst().orElseThrow();
+        String reason = (String) org.springframework.test.util.ReflectionTestUtils.getField(history, "reason");
+        assertTrue(reason.startsWith("BR41 – Hủy do doanh nghiệp: xe đang bảo trì (phiếu BT7)"), reason);
+        assertTrue(reason.endsWith("– Xe hỏng"), reason);
+        assertTrue(persisted.getAllValues().stream().filter(BookingNotification.class::isInstance).anyMatch(n ->
+            "Hoàn tiền do doanh nghiệp hủy đơn".equals(org.springframework.test.util.ReflectionTestUtils.getField(n, "title"))));
+    }
+
+    @Test void companyCancelWhenPreviousRentalNotReturnedIsAllowed() {
+        Rental rental = bookedForCompanyCancel(now.minusMinutes(30));
+        when(rentals.findOtherPickupStatuses(1, 8)).thenReturn(List.of("RENTED"));
+        when(refunds.createCompanyRefund(8, now)).thenReturn(Optional.empty());
+        assertTrue(service.cancelByCompany("admin", 8, "Đơn trước trả trễ").isEmpty());
+        assertEquals("CANCELLED", rental.getStatus());
+    }
+
+    @Test void secondCompanyCancelDoesNothing() {
+        Rental rental = bookedForCompanyCancel(now);
+        rental.setStatus("CANCELLED");
+        assertTrue(service.cancelByCompany("admin", 8, "Xe hỏng").isEmpty());
+        verifyNoInteractions(refunds); verify(em, never()).persist(any());
+    }
+
+    @Test void onlyAdminCanCancelByCompany() {
+        bookedForCompanyCancel(now);
+        assertThrows(ResponseStatusException.class, () -> service.cancelByCompany("a", 8, "Xe hỏng"));
+        verifyNoInteractions(refunds);
     }
 }

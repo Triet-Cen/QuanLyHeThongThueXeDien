@@ -1,66 +1,122 @@
 <!DOCTYPE html>
-<html lang="vi" xmlns:th="http://www.thymeleaf.org">
-<head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security"
+      th:with="vm=${rental.vehicle.vehicleModel}, booked=${#strings.equalsIgnoreCase(rental.status, 'BOOKED')}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Đơn thuê xe | E-Vehicle Rental</title>
-    <link rel="stylesheet" th:href="@{/css/customer.css}"><link rel="stylesheet" th:href="@{/css/home.css}"><link rel="stylesheet" th:href="@{/css/booking.css}">
+    <link rel="stylesheet" th:href="@{/css/customer-v2.css}">
 </head>
-<body class="customer-page home-page booking-page">
-<nav class="customer-navbar"><a class="brand-link" th:href="@{/home}">E-Vehicle Rental</a>
-    <div class="customer-menu"><a th:href="@{/bookings}">Đơn của tôi</a><a th:href="@{/profile}" th:text="${email}"></a></div></nav>
-<main class="customer-container home-container"><section class="glass-card vehicle-section">
-    <h1 th:text="|Đơn thuê #${rental.rentalId}|"></h1>
-    <p role="status" th:if="${successMessage}" th:text="${successMessage}"></p>
-    <p class="booking-error" role="alert" th:if="${errorMessage}" th:text="${errorMessage}"></p>
-    <p th:text="${activeHold ? 'Chờ thanh toán' : (rental.status == 'CANCELLED' ? 'Đã hủy / hết hạn giữ lịch' : rental.status)}"></p>
-    <h2 th:text="${rental.vehicle.vehicleModel.modelName}"></h2>
-    <dl class="booking-details">
-        <dt>Mã xe</dt><dd th:text="|XE${rental.vehicle.vehicleId}|"></dd>
-        <dt>Biển số</dt><dd th:text="${rental.vehicle.licensePlate}"></dd>
-        <dt>Trạm nhận và trả</dt><dd th:text="${rental.pickupStation.stationName}"></dd>
-        <dt>Nhận xe</dt><dd th:text="${#temporals.format(rental.startAt,'HH:mm:ss dd/MM/yyyy')}"></dd>
-        <dt>Trả xe</dt><dd th:text="${#temporals.format(rental.endAt,'HH:mm:ss dd/MM/yyyy')}"></dd>
-        <dt>Số ngày tính thuê</dt><dd th:text="${rental.rentalDays}"></dd>
-        <dt>Đơn giá/ngày đã chốt</dt><dd th:text="|${#numbers.formatDecimal(rental.dailyRate,1,'POINT',0,'COMMA')} đ|"></dd>
-        <dt>Tiền thuê</dt><dd th:text="|${#numbers.formatDecimal(rental.rentalAmount,1,'POINT',0,'COMMA')} đ|"></dd>
-        <dt>Mã giảm</dt><dd th:text="${rental.couponCode == null ? 'Không áp dụng' : rental.couponCode}"></dd>
-        <dt>Tiền giảm</dt><dd th:text="|${#numbers.formatDecimal(rental.discountAmount,1,'POINT',0,'COMMA')} đ|"></dd>
-        <dt>Tổng thuê đã chốt</dt><dd><strong th:text="|${#numbers.formatDecimal(rental.totalAmount,1,'POINT',0,'COMMA')} đ|"></strong></dd>
-        <dt>Hạn giữ lịch</dt><dd th:text="${#temporals.format(rental.holdExpiresAt,'HH:mm:ss dd/MM/yyyy')}"></dd>
-    </dl>
-    <div th:if="${activeHold}" data-active-hold>
-        <p>Thời gian còn lại: <strong data-hold-countdown th:attr="data-server-now=${serverNow},data-hold-until=${holdUntil}">Đang tính…</strong></p>
-        <div class="booking-actions">
-            <form th:if="${invoice.amount.signum() > 0}" th:action="@{/bookings/{id}/vnpay(id=${rental.rentalId})}" method="post" data-booking-submit>
-                <input type="hidden" name="fees" value="false">
-                <input type="hidden" name="invoiceKey" th:value="${invoice.key}">
-                <button class="btn-gold" type="submit">Thanh toán qua VNPay</button>
-            </form>
-            <a class="btn-ghost" th:href="@{/bookings/{id}/invoice(id=${rental.rentalId})}">Xem hóa đơn tiền thuê</a>
-        </div>
-        <form th:action="@{/bookings/{id}/cancel(id=${rental.rentalId})}" method="post"><button class="btn-ghost" type="submit">Hủy đơn chờ thanh toán</button></form>
-    </div>
-    <a class="btn-ghost" th:if="${#strings.equalsIgnoreCase(rental.status,'RENTED')}" th:href="@{/bookings/{id}/invoice(id=${rental.rentalId},fees=true)}">Xem hóa đơn phí trả xe</a>
-    <form th:if="${#strings.equalsIgnoreCase(rental.status,'BOOKED')}" th:action="@{/bookings/{id}/cancel(id=${rental.rentalId})}" method="post"><button class="btn-ghost">Hủy đơn đã đặt</button></form>
+<body>
+<nav th:replace="~{home :: customer-navigation(null, false)}"></nav>
 
-    <section th:if="${refund != null and !refund.isEmpty()}">
-        <h2>Hoàn tiền thuê</h2>
-        <p th:text="|${#numbers.formatDecimal(refund.amount,1,'POINT',0,'COMMA')} đ|"></p>
-        <p th:if="${!refund.containsKey('status') and refund['requestAvailable'] == false}">Đơn đủ điều kiện hoàn tiền. Chức năng gửi yêu cầu hiện chưa sẵn sàng.</p>
-        <button th:if="${refund['requestAvailable'] == false}" class="btn-gold refund-unavailable" type="button" disabled>Gửi yêu cầu hoàn tiền</button>
-        <form class="refund-request-form" th:if="${refund['requestAvailable'] == true}" method="post" th:action="@{/bookings/{id}/refund-request(id=${rental.rentalId})}">
-                <label>Ngân hàng <input name="bank" maxlength="100" required></label>
-                <label>Số tài khoản <input name="number" inputmode="numeric" pattern="[0-9]{1,34}" required></label>
-                <label>Chủ tài khoản <input name="holder" maxlength="120" required></label>
-                <label>Lời nhắn <textarea name="note" maxlength="1000" required></textarea></label>
-                <button type="submit" class="btn-gold">Gửi yêu cầu hoàn tiền</button>
-        </form>
-        <p th:if="${refund.containsKey('status')}" th:switch="${refund.status}">
-            <span th:case="'PENDING'">Đã ghi nhận yêu cầu</span><span th:case="'PROCESSING'">Admin đang xử lý</span>
-            <span th:case="'COMPLETED'">Admin đã ghi nhận hoàn tiền</span><span th:case="*" th:text="${refund.status}"></span>
-            <time th:text="${refund.sentAt}"></time>
-            <span th:if="${refund.maskedAccount}" th:text="| · Tài khoản ${refund.maskedAccount}|"></span>
-        </p>
-    </section>
-    <p data-expired-message th:hidden="${rental.status != 'CANCELLED'}">Bạn có thể tìm và chọn lịch xe khác.</p>
-    <div class="booking-actions"><a class="btn-ghost" th:href="@{/home#vehicle-search}">Tìm xe</a><a class="btn-ghost" th:href="@{/bookings/{id}(id=${rental.rentalId})}">Cập nhật trạng thái</a></div>
-</section></main><script th:src="@{/js/booking.js}" defer></script></body></html>
+<main>
+<p class="toast" role="status" data-toast th:if="${successMessage}"><b aria-hidden="true">✓</b> <span th:text="${successMessage}"></span></p>
+
+<div class="container container-narrow">
+    <div class="page-head">
+        <th:block th:if="${activeHold}"><div th:replace="~{user/fragment/booking-parts :: stepper(3)}"></div></th:block>
+        <div class="booking-title">
+            <h1 th:text="|${activeHold ? 'Thanh toán đơn' : 'Đơn thuê'} #${rental.rentalId}|"></h1>
+            <th:block th:replace="~{user/fragment/status-badge :: rentalStatus(${rental}, ${activeHold})}"></th:block>
+        </div>
+    </div>
+
+    <p class="notice notice-error" role="alert" th:if="${errorMessage}" th:text="${errorMessage}"></p>
+    <th:block th:if="${booked}"><section th:replace="~{user/fragment/booking-parts :: licenseReminder}"></section></th:block>
+    <div class="hold-box" th:if="${activeHold}" data-active-hold>
+        <span>Lịch xe đang được giữ cho bạn. Hãy thanh toán trước khi hết giờ.</span>
+        <strong data-hold-countdown th:attr="data-server-now=${serverNow},data-hold-until=${holdUntil}">Đang tính…</strong>
+    </div>
+    <div class="notice notice-warning" data-expired-message th:hidden="${!#strings.equalsIgnoreCase(rental.status, 'CANCELLED')}">
+        <p>Bạn có thể tìm và chọn lịch xe khác.</p>
+        <a class="btn btn-outline btn-sm" th:href="@{/home#vehicle-search}">Tìm xe</a>
+    </div>
+
+    <div class="detail-grid xn-grid">
+        <div class="stack">
+            <section class="card card-pad" th:if="${refund != null and !refund.isEmpty()}">
+                <div class="xn-sec-head"><h3>Hoàn tiền thuê</h3><strong th:text="|${#numbers.formatDecimal(refund.amount, 1, 'POINT', 0, 'COMMA')}đ|"></strong></div>
+                <p th:if="${refund['reason'] == 'BR41'}">Đơn bị hủy do doanh nghiệp (xe không giao được). Bạn được hoàn 100% tiền thuê đã thanh toán.</p>
+                <p th:if="${!refund.containsKey('status') and refund['requestAvailable'] == false}">Đơn đủ điều kiện hoàn tiền. Chức năng gửi yêu cầu hiện chưa sẵn sàng.</p>
+                <button th:if="${refund['requestAvailable'] == false}" class="btn btn-primary" type="button" disabled>Gửi yêu cầu hoàn tiền</button>
+                <form class="refund-form stack" th:if="${refund['requestAvailable'] == true}" method="post" th:action="@{/bookings/{id}/refund-request(id=${rental.rentalId})}">
+                    <div class="field"><label for="bank">Ngân hàng</label><input class="input" id="bank" name="bank" maxlength="100" required></div>
+                    <div class="field"><label for="number">Số tài khoản</label><input class="input" id="number" name="number" inputmode="numeric" pattern="[0-9]{1,34}" title="Chỉ nhập chữ số" required></div>
+                    <div class="field"><label for="holder">Chủ tài khoản</label><input class="input" id="holder" name="holder" maxlength="120" required></div>
+                    <div class="field"><label for="note">Lời nhắn</label><textarea class="input" id="note" name="note" maxlength="1000" required></textarea></div>
+                    <button type="submit" class="btn btn-primary">Gửi yêu cầu hoàn tiền</button>
+                </form>
+                <p th:if="${refund.containsKey('status') and refund['requestAvailable'] != true}" th:switch="${refund.status}">
+                    <span th:case="'PENDING'">Đã ghi nhận hồ sơ hoàn</span><span th:case="'PROCESSING'">Admin đang xử lý</span>
+                    <span th:case="'COMPLETED'">Admin đã ghi nhận hoàn tiền</span><span th:case="*" th:text="${refund.status}"></span>
+                    <time class="muted small" th:if="${refund['sentAt'] != null}" th:text="|· Gửi lúc ${#temporals.format(refund['sentAt'], 'HH:mm dd/MM/yyyy')}|"></time>
+                    <span class="muted small" th:if="${refund['maskedAccount'] != null}" th:text="|· Tài khoản ${refund['maskedAccount']}|"></span>
+                </p>
+            </section>
+
+            <div class="card card-pad">
+                <div th:replace="~{user/fragment/booking-parts :: car(${vm.modelName}, ${vm.imageUrl}, null, ${rental.vehicle.vehicleId}, ${rental.vehicle.licensePlate})}"></div>
+            </div>
+
+            <div class="card card-pad">
+                <div class="xn-sec-head"><h3>Lịch thuê</h3></div>
+                <div th:replace="~{user/fragment/booking-parts :: schedule(${rental.startAt}, ${rental.endAt}, ${rental.pickupStation.stationName}, ${rental.rentalDays})}"></div>
+            </div>
+
+            <div class="card card-pad" th:if="${activeHold or booked}">
+                <h3>Khi đến nhận xe</h3>
+                <ul th:replace="~{user/fragment/booking-parts :: pickupChecklist(${rental.rentalId})}"></ul>
+            </div>
+        </div>
+
+        <aside class="card card-pad sticky">
+            <h3>Chi phí đã chốt</h3>
+            <div th:replace="~{user/fragment/booking-parts :: costs(${rental})}"></div>
+            <p class="muted small" th:if="${activeHold}" th:text="|Hạn giữ lịch: ${#temporals.format(rental.holdExpiresAt, 'HH:mm dd/MM/yyyy')}|"></p>
+
+            <div class="xn-actions" th:if="${activeHold}" data-active-hold>
+                <form th:if="${invoice.amount.signum() > 0}" th:action="@{/bookings/{id}/vnpay(id=${rental.rentalId})}" method="post" data-booking-submit>
+                    <input type="hidden" name="fees" value="false">
+                    <input type="hidden" name="invoiceKey" th:value="${invoice.key}">
+                    <button class="btn btn-primary btn-block" type="submit">Thanh toán qua VNPay</button>
+                </form>
+                <a class="btn btn-outline btn-block" th:href="@{/bookings/{id}/invoice(id=${rental.rentalId})}">Xem hóa đơn</a>
+            </div>
+            <div class="xn-actions" th:if="${#strings.equalsIgnoreCase(rental.status, 'RENTED')}">
+                <a class="btn btn-primary btn-block" th:href="@{/bookings/{id}/invoice(id=${rental.rentalId},fees=true)}">Xem hóa đơn phí trả xe</a>
+            </div>
+            <form id="cancel-form" class="xn-actions" th:if="${activeHold or booked}" th:action="@{/bookings/{id}/cancel(id=${rental.rentalId})}" method="post"
+                  data-booking-submit data-confirm="cancel-dialog" th:attr="data-active-hold=${activeHold ? '' : null}">
+                <button class="btn btn-danger-outline btn-block" type="submit">Hủy đơn</button>
+                <p class="cancel-hint">Đơn đã hủy <strong>không thể khôi phục</strong>.</p>
+            </form>
+            <div class="xn-actions">
+                <a class="btn btn-text btn-block" th:href="@{/bookings/{id}(id=${rental.rentalId})}">Cập nhật trạng thái</a>
+            </div>
+        </aside>
+    </div>
+</div>
+
+<dialog class="modal modal-danger card" id="cancel-dialog" aria-labelledby="cancel-title" aria-describedby="cancel-warning" th:if="${activeHold or booked}">
+    <div class="modal-icon modal-icon-danger" aria-hidden="true">!</div>
+    <h2 id="cancel-title" th:text="|Hủy đơn #${rental.rentalId}?|"></h2>
+    <p class="muted" th:text="|${vm.modelName} · ${#temporals.format(rental.startAt, 'HH:mm dd/MM/yyyy')} → ${#temporals.format(rental.endAt, 'HH:mm dd/MM/yyyy')}|"></p>
+    <div class="cancel-warning" id="cancel-warning">
+        <strong>Đơn đã hủy không thể khôi phục!</strong>
+        <ul>
+            <li>Bạn mất lịch xe này và khách khác có thể đặt ngay.</li>
+            <li>Muốn thuê lại, bạn phải đặt đơn mới theo giá lúc đó.</li>
+            <li th:if="${booked}" th:text="|Hủy trước giờ nhận xe (${#temporals.format(rental.startAt, 'HH:mm dd/MM/yyyy')}) được hoàn tiền thuê theo chính sách. Quá giờ này, việc hoàn tiền phải chờ cửa hàng xem xét.|"></li>
+        </ul>
+    </div>
+    <div class="modal-actions">
+        <button type="button" class="btn btn-outline" data-close autofocus>Giữ đơn</button>
+        <button type="submit" class="btn btn-danger" form="cancel-form" data-busy="Đang hủy…">Hủy đơn</button>
+    </div>
+</dialog>
+</main>
+<footer th:replace="~{home :: customer-footer(null)}"></footer>
+<script th:src="@{/js/booking.js}" defer></script>
+</body>
+</html>

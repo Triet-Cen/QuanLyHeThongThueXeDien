@@ -16,7 +16,11 @@ import com.example.QuanLyChoThueXeDien.rental.entities.Rental;
 import com.example.QuanLyChoThueXeDien.rental.entities.RentalHistory;
 import com.example.QuanLyChoThueXeDien.rental.repositories.RentalRepository;
 import com.example.QuanLyChoThueXeDien.vehicle.entities.Vehicle;
+import com.example.QuanLyChoThueXeDien.maintenance.repositories.VehicleMaintenanceRepository;
+import com.example.QuanLyChoThueXeDien.maintenance.services.MaintenanceNotificationService;
+import com.example.QuanLyChoThueXeDien.returning.repositories.ExtraFeeRepository;
 import com.example.QuanLyChoThueXeDien.vehicle.repositories.VehicleRepository;
+import com.example.QuanLyChoThueXeDien.vehicle.service.VehicleStatusService;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import lombok.RequiredArgsConstructor;
@@ -32,6 +36,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -46,6 +51,10 @@ public class StaffPickupService {
     private final EntityManager em;
     private final CloudinaryHandoverImages handoverImages;
     private final LicenseVerifierRepository staffProfiles;
+    private final VehicleMaintenanceRepository maintenances;
+    private final VehicleStatusService vehicleStatuses;
+    private final ExtraFeeRepository incidents;
+    private final MaintenanceNotificationService maintenanceNotifications;
 
     // danh sách đơn và lọc đơn
 
@@ -155,12 +164,56 @@ public class StaffPickupService {
         LocalDateTime now = clock.now();
 
         requireWaitingForPickup(rental);
-        updateVehicleAfterNoShow(rental);
+        vehicleStatuses.recalculateVehicleStatus(rental.getVehicle(), rental.getRentalId());
 
         rental.setStatus("NO_SHOW");
 
         saveHistory(rental, staff, "STAFF_NO_SHOW", now);
         notifyCustomer(rental, "Ghi nhận không đến nhận xe", now);
+
+        em.flush();
+    }
+
+    // BR47: xe không đạt lúc giao → ghi sự cố, mở phiếu bảo trì; đơn giữ BOOKED để Admin hủy do doanh nghiệp.
+    @Transactional
+    public void reportVehicleFailure(String staffEmail, Integer rentalId, String description, String severity) {
+        Account staff = requireStaff(staffEmail);
+        String cleanDescription = description == null ? "" : description.strip();
+        if (cleanDescription.isEmpty() || cleanDescription.length() > 4000) {
+            throw new IllegalArgumentException("Vui lòng mô tả tình trạng xe không đạt, tối đa 4000 ký tự.");
+        }
+        if (!Set.of("LOW", "MEDIUM", "HIGH").contains(severity)) {
+            throw new IllegalArgumentException("Vui lòng chọn mức độ sự cố.");
+        }
+        LicenseVerifier reporter = staffProfiles.findByAccount_Email(staffEmail)
+                .orElseThrow(() -> new IllegalArgumentException("Tài khoản chưa có hồ sơ nhân viên."));
+
+        LockedPickup pickup = lockPickup(rentalId);
+        Rental rental = pickup.rental();
+        Vehicle vehicle = rental.getVehicle();
+        LocalDateTime now = clock.now();
+
+        requireWaitingForPickup(rental);
+        if (reporter.getStation() == null || !Objects.equals(
+                reporter.getStation().getStationId(), rental.getPickupStation().getStationId())) {
+            throw new IllegalArgumentException("Đơn không thuộc trạm của bạn.");
+        }
+
+        int incidentId = incidents.insertIncident(vehicle.getVehicleId(), rental.getRentalId(),
+                reporter.getStaffId(), now, cleanDescription, severity, null);
+        String reason = "Xe không đạt khi giao đơn #" + rental.getRentalId() + ": " + cleanDescription;
+        if (maintenances.findOpenMaintenanceIdsForPickup(vehicle.getVehicleId()).isEmpty()) {
+            maintenances.openMaintenance(vehicle.getVehicleId(), incidentId, reason, now);
+        }
+        vehicleStatuses.recalculateVehicleStatus(vehicle, null);
+
+        saveHistory(rental, staff, "STAFF_PICKUP_FAILED – sự cố #" + incidentId, now);
+        maintenanceNotifications.notifyStationAndAdmins(vehicle, staff.getAccountId(),
+                "Xe không đạt khi giao đơn #" + rental.getRentalId(),
+                "Xe " + MaintenanceNotificationService.describe(vehicle) + " vào bảo trì: " + reason
+                        + ". Người ghi nhận: Staff " + reporter.getFullName()
+                        + ". Admin xem xét hủy đơn do doanh nghiệp và hoàn 100% tiền thuê.",
+                now);
 
         em.flush();
     }
@@ -305,7 +358,7 @@ public class StaffPickupService {
             throw new IllegalArgumentException("Xe không ở đúng trạm nhận.");
         }
 
-        boolean maintenance = !vehicles
+        boolean maintenance = !maintenances
                 .findOpenMaintenanceIdsForPickup(vehicle.getVehicleId())
                 .isEmpty();
 
@@ -332,33 +385,6 @@ public class StaffPickupService {
             throw new IllegalArgumentException(
                     "Trạng thái xe chưa phù hợp để bàn giao."
             );
-        }
-    }
-
-    // ==================== XE SAU KHI NO SHOW ====================
-
-    private void updateVehicleAfterNoShow(Rental rental) {
-        Vehicle vehicle = rental.getVehicle();
-
-        List<String> otherStatuses = rentals.findOtherPickupStatuses(
-                vehicle.getVehicleId(), rental.getRentalId()
-        );
-
-        boolean maintenance = !vehicles
-                .findOpenMaintenanceIdsForPickup(vehicle.getVehicleId())
-                .isEmpty();
-
-        if (otherStatuses.contains("RENTED")
-                || "Rented".equalsIgnoreCase(vehicle.getVehicleStatus())) {
-            // No Show không xác nhận một lượt thuê khác đã trả xe.
-            vehicle.setVehicleStatus("Rented");
-        } else if (maintenance
-                || "Maintenance".equalsIgnoreCase(vehicle.getVehicleStatus())) {
-            vehicle.setVehicleStatus("Maintenance");
-        } else if (otherStatuses.contains("BOOKED")) {
-            vehicle.setVehicleStatus("Booked");
-        } else {
-            vehicle.setVehicleStatus("Available");
         }
     }
 

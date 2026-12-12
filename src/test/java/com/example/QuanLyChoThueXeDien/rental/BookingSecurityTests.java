@@ -125,6 +125,55 @@ class BookingSecurityTests {
             .andExpect(content().string(org.hamcrest.Matchers.containsString("120.000")));
     }
 
+    @Test void confirmationShowsWeekdayAndAppliedCoupon() throws Exception {
+        BookingForm form = selection(); form.setCouponCode("CHAOXANH"); MockHttpSession session = new MockHttpSession();
+        BookingSession.saveSelection(session, form);
+        when(service.quote(eq("a"), any())).thenReturn(new BookingQuote(form,"51A-000.01","Xe X",null,null,"Trạm A",1,
+            new BigDecimal("120000"),new BigDecimal("10.00"),RentalQuoteService.amounts(new BigDecimal("120000"),1,BigDecimal.TEN),null,LocalDateTime.now()));
+        mvc.perform(get("/bookings/confirm").session(session).with(user("a").roles("CUSTOMER")))
+            .andExpect(status().isOk())
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("Thứ Tư, 02/01/2030 · 08:00")))
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("Giảm 10% tiền thuê")))
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("−12.000đ")))
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("name=\"removeCoupon\"")))
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("data-confirm=\"confirm-dialog\"")));
+    }
+
+    @Test void ineligibleCustomerSeesReasonButCannotSubmit() throws Exception {
+        BookingForm form = selection(); MockHttpSession session = new MockHttpSession();
+        BookingSession.saveSelection(session, form); BookingQuote ok = quote(form);
+        when(service.quote(eq("a"), any())).thenReturn(new BookingQuote(form,ok.licensePlate(),ok.modelName(),null,null,ok.stationName(),1,
+            ok.dailyRate(),BigDecimal.ZERO,ok.amounts(),"GPLX chưa được xác minh.",LocalDateTime.now()));
+        mvc.perform(get("/bookings/confirm").session(session).with(user("a").roles("CUSTOMER")))
+            .andExpect(status().isOk())
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("GPLX chưa được xác minh.")))
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("href=\"/profile/license\"")))
+            .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("quoteToken"))))
+            .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("booking-form"))));
+    }
+
+    @Test void wrongCouponCanStillBeChangedOrRemoved() throws Exception {
+        when(service.quote(eq("a"), any())).thenThrow(new IllegalArgumentException("Mã giảm không tồn tại."));
+        mvc.perform(post("/bookings/quote").with(user("a").roles("CUSTOMER")).with(csrf()).param("vehicleId","1").param("stationId","1")
+                .param("startAt","2030-01-02T08:00").param("endAt","2030-01-03T08:00").param("couponCode","SAI"))
+            .andExpect(status().isOk())
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("Mã giảm không tồn tại.")))
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("value=\"SAI\"")))
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("name=\"removeCoupon\"")))
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("name=\"vehicleId\" value=\"1\"")))
+            .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("quoteToken"))));
+    }
+
+    @Test void invalidSearchKeepsChosenScheduleWithoutSeconds() throws Exception {
+        when(search.options()).thenReturn(new com.example.QuanLyChoThueXeDien.search.dtos.SearchOptions(java.util.List.of(),java.util.List.of(),java.util.List.of()));
+        when(search.search(any())).thenThrow(new IllegalArgumentException("Giờ trả xe phải sau giờ nhận xe."));
+        mvc.perform(get("/vehicles").param("stationId","1").param("startAt","2030-01-06T10:05").param("endAt","2030-01-05T09:30"))
+            .andExpect(status().isOk())
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("Giờ trả xe phải sau giờ nhận xe.")))
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("name=\"startAt\" value=\"2030-01-06T10:05\"")))
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("name=\"endAt\" value=\"2030-01-05T09:30\"")));
+    }
+
     @Test void searchDistinguishesTwoVehiclesOfTheSameModelByPlate() throws Exception {
         when(search.options()).thenReturn(new com.example.QuanLyChoThueXeDien.search.dtos.SearchOptions(java.util.List.of(),java.util.List.of(),java.util.List.of()));
         when(search.search(any())).thenReturn(java.util.List.of(
@@ -169,7 +218,27 @@ class BookingSecurityTests {
             .andExpect(content().string(org.hamcrest.Matchers.containsString("51A-000.07")))
             .andExpect(content().string(org.hamcrest.Matchers.containsString(PaymentService.rentalInvoice(r).key())));
         mvc.perform(get("/bookings").with(user("a").roles("CUSTOMER"))).andExpect(status().isOk())
-            .andExpect(content().string(org.hamcrest.Matchers.containsString("51A-000.07")));
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("51A-000.07")))
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("data-status=\"pending\">Chờ thanh toán")))
+            .andExpect(content().string(org.hamcrest.Matchers.containsString(">Thanh toán</a>")))
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("Còn hạn đến")));
+        r.setStatus("Booked");
+        mvc.perform(get("/bookings/8").with(user("a").roles("CUSTOMER"))).andExpect(status().isOk())
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("Nhớ mang GPLX bản gốc")))
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("Đơn đã hủy không thể khôi phục")))
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("Hủy trước giờ nhận xe (")));
+        r.setStatus("CANCELLED");
+        mvc.perform(get("/bookings").with(user("a").roles("CUSTOMER"))).andExpect(status().isOk())
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("data-status=\"cancelled\">Đã hủy")))
+            .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString(">Thanh toán</a>"))));
+        r.setStatus("Rented");
+        mvc.perform(get("/bookings").with(user("a").roles("CUSTOMER"))).andExpect(status().isOk())
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("data-status=\"rented\">Đang thuê")))
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("Trả xe trước")));
+        when(service.own("a")).thenReturn(java.util.List.of());
+        mvc.perform(get("/bookings").with(user("a").roles("CUSTOMER"))).andExpect(status().isOk())
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("Bạn chưa có đơn thuê xe nào")));
+        when(service.own("a")).thenReturn(java.util.List.of(r));
         r.setStatus("CANCELLED");
         when(refunds.customerView("a",8)).thenReturn(java.util.Map.of("amount",BigDecimal.TEN,"requestAvailable",false));
         mvc.perform(get("/bookings/8").with(user("a").roles("CUSTOMER"))).andExpect(status().isOk())
@@ -241,11 +310,24 @@ class BookingSecurityTests {
             .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("value=\"review\""))));
     }
 
+    @Test void successfulResultShowsFormattedAmountAndBookedStatus() throws Exception {
+        when(payments.handleReturn(eq("a"),eq("ref"),anyMap()))
+            .thenReturn(new PaymentResult(8,"ref","SUCCESS","BOOKED",new BigDecimal("1980000.00")));
+        mvc.perform(get("/payments/vnpay/return?vnp_TxnRef=ref").with(user("a").roles("CUSTOMER")))
+            .andExpect(status().isOk())
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("Thanh toán thành công")))
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("1.980.000đ")))
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("data-status=\"booked\">Đã đặt")))
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("Nhớ mang GPLX bản gốc")))
+            .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("Cập nhật kết quả"))));
+    }
+
     @Test void paymentNeedingReviewStillTellsCustomerToContactStore() throws Exception {
         when(payments.handleReturn(eq("a"),eq("ref"),anyMap()))
             .thenReturn(new PaymentResult(8,"ref","NEEDS_RECONCILIATION","CANCELLED",BigDecimal.TEN));
         mvc.perform(get("/payments/vnpay/return?vnp_TxnRef=ref").with(user("a").roles("CUSTOMER")))
             .andExpect(status().isOk())
+            .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("Nhớ mang GPLX bản gốc"))))
             .andExpect(content().string(org.hamcrest.Matchers.containsString("Vui lòng liên hệ cửa hàng")));
     }
     private BookingForm selection() {

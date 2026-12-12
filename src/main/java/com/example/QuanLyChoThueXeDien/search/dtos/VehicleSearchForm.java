@@ -1,5 +1,7 @@
 package com.example.QuanLyChoThueXeDien.search.dtos;
 
+import com.example.QuanLyChoThueXeDien.rental.services.RentalHours;
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.Setter;
@@ -23,4 +25,10 @@ public class VehicleSearchForm {
     @NotNull(message = "Vui lòng nhập ngày giờ trả xe")
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)
     private LocalDateTime endAt;
+
+    @AssertTrue(message = RentalHours.MESSAGE)
+    public boolean isScheduleWithinOpeningHours() {
+        return (startAt == null || RentalHours.isWithinOpeningHours(startAt.toLocalTime()))
+                && (endAt == null || RentalHours.isWithinOpeningHours(endAt.toLocalTime()));
+    }
 }

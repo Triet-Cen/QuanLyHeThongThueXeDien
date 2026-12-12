@@ -7,7 +7,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.List;
 import java.util.Optional;
 
-import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import java.time.LocalDateTime;
@@ -86,30 +85,13 @@ public interface VehicleRepository extends JpaRepository< Vehicle, Integer> {
             @Param("now") LocalDateTime now
     );
 
-    // Kiểm tra xe còn hồ sơ bảo trì chưa hoàn tất.
-    @Query(value = """
-        select MaBaoTri
-        from bao_tri_xe
-        where MaXe = :vehicleId
-          and NgayHoanTat is null
-        order by MaBaoTri
-        for update
-        """, nativeQuery = true)
-    List<Integer> findOpenMaintenanceIdsForPickup(
-            @Param("vehicleId") Integer vehicleId
-    );
-
-
-    // Mở phiếu bảo trì khi xe trả về hư hỏng hoặc pin dưới 80%; incidentId null khi chỉ do pin.
-    @Modifying
-    @Query(value = """
-        insert into bao_tri_xe(MaXe, MaSuCo, LyDoBaoTri, NgayBatDau, TrangThaiBaoTri)
-        values (:vehicleId, :incidentId, :reason, :startAt, 'PENDING')
-        """, nativeQuery = true)
-    void openMaintenance(
-            @Param("vehicleId") Integer vehicleId,
-            @Param("incidentId") Integer incidentId,
-            @Param("reason") String reason,
-            @Param("startAt") LocalDateTime startAt
-    );
+    // Xe có thể mở phiếu bảo trì tay; stationId null = mọi trạm (Admin).
+    @EntityGraph(attributePaths = {"vehicleModel", "station"})
+    @Query("""
+    select v from Vehicle v
+    where upper(v.vehicleStatus) in ('AVAILABLE', 'BOOKED')
+      and (:stationId is null or v.station.stationId = :stationId)
+    order by v.station.stationId, v.licensePlate
+    """)
+    List<Vehicle> findOpenableForMaintenance(@Param("stationId") Integer stationId);
  }

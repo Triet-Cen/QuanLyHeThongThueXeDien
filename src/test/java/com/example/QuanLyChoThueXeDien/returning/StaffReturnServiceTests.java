@@ -16,7 +16,10 @@ import com.example.QuanLyChoThueXeDien.returning.repositories.ReturningReportRep
 import com.example.QuanLyChoThueXeDien.returning.services.StaffReturnService;
 import com.example.QuanLyChoThueXeDien.station.entities.Station;
 import com.example.QuanLyChoThueXeDien.vehicle.entities.Vehicle;
+import com.example.QuanLyChoThueXeDien.maintenance.repositories.VehicleMaintenanceRepository;
+import com.example.QuanLyChoThueXeDien.maintenance.services.MaintenanceNotificationService;
 import com.example.QuanLyChoThueXeDien.vehicle.repositories.VehicleRepository;
+import com.example.QuanLyChoThueXeDien.vehicle.service.VehicleStatusService;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -35,6 +38,7 @@ import static org.mockito.Mockito.*;
 class StaffReturnServiceTests {
     private final RentalRepository rentals = mock(RentalRepository.class);
     private final VehicleRepository vehicles = mock(VehicleRepository.class);
+    private final VehicleMaintenanceRepository maintenances = mock(VehicleMaintenanceRepository.class);
     private final ReturningReportRepository returnReports = mock(ReturningReportRepository.class);
     private final LicenseVerifierRepository staffProfiles = mock(LicenseVerifierRepository.class);
     private final CloudinaryReturningImages images = mock(CloudinaryReturningImages.class);
@@ -42,8 +46,10 @@ class StaffReturnServiceTests {
     private final PaymentService paymentService = mock(PaymentService.class);
     private final RentalClock clock = mock(RentalClock.class);
     private final EntityManager em = mock(EntityManager.class);
+    private final MaintenanceNotificationService maintenanceNotifications = mock(MaintenanceNotificationService.class);
     private final StaffReturnService service = new StaffReturnService(
-            rentals, vehicles, returnReports, staffProfiles, images, extraFees, paymentService, clock, em);
+            rentals, vehicles, returnReports, staffProfiles, images, extraFees, paymentService, clock, em, maintenances,
+            new VehicleStatusService(maintenances, rentals), maintenanceNotifications);
 
     private final LocalDateTime due = LocalDateTime.of(2026, 12, 7, 10, 0);
     private final Rental rental = new Rental();
@@ -70,6 +76,7 @@ class StaffReturnServiceTests {
         station.setStationId(1);
         vehicle.setVehicleId(3);
         vehicle.setStation(station);
+        vehicle.setVehicleModel(mock(com.example.QuanLyChoThueXeDien.VehicleModel.entities.VehicleModel.class));
         vehicle.setVehicleStatus("Rented");
         rental.setRentalId(123);
         rental.setCustomer(customer);
@@ -119,7 +126,8 @@ class StaffReturnServiceTests {
         form.setBatteryLevel(new BigDecimal("79.99"));
         assertTrue(receive());
         assertEquals("Maintenance", vehicle.getVehicleStatus());
-        verify(vehicles).openMaintenance(eq(3), isNull(), anyString(), eq(due.plusHours(3)));
+        verify(maintenances).openMaintenance(eq(3), isNull(), anyString(), eq(due.plusHours(3)));
+        verify(maintenanceNotifications).notifyStationAndAdmins(same(vehicle), any(), eq("Mở phiếu bảo trì khi trả xe"), anyString(), eq(due.plusHours(3)));
     }
 
     @Test
@@ -133,6 +141,19 @@ class StaffReturnServiceTests {
         assertEquals("Maintenance", vehicle.getVehicleStatus());
         verify(extraFees).insertIncident(eq(3), eq(123), anyInt(), eq(due), eq("Xước nhẹ"), eq("LOW"), any());
         verify(extraFees, never()).insertFee(anyInt(), any(), anyString(), any(), anyString(), any());
+    }
+
+    @Test
+    void damagedAndLowBatteryOpensOneTicketWithBothReasons() {
+        form.setVehicleCondition(ReturningReport.DAMAGED);
+        form.setNotes("Xước nhẹ");
+        form.setDamageSeverity("LOW");
+        form.setDamageFee(BigDecimal.ZERO);
+        form.setBatteryLevel(new BigDecimal("50.00"));
+        assertTrue(receive());
+        assertEquals("Maintenance", vehicle.getVehicleStatus());
+        verify(maintenances, times(1)).openMaintenance(eq(3), any(),
+                eq("Hư hỏng khi trả xe đơn #123; pin 50%"), any());
     }
 
     @Test

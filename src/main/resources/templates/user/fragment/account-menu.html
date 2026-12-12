@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- Dùng biến email, license (và profileForm nếu có) của trang gọi -->
+<aside class="stack" th:fragment="accountMenu(active)"
+       th:with="displayName=${profileForm != null and !#strings.isEmpty(profileForm.fullName) ? profileForm.fullName : email}">
+    <div class="card card-pad account-summary">
+        <span class="avatar" aria-hidden="true"
+              th:text="${#strings.isEmpty(displayName) ? 'KH' : #strings.toUpperCase(#strings.substring(#strings.trim(displayName), 0, 1))}">KH</span>
+        <div>
+            <strong th:text="${displayName}">Khách hàng</strong>
+            <p class="muted small" th:text="${email}"></p>
+        </div>
+    </div>
+    <nav class="card side-menu" aria-label="Tài khoản">
+        <a th:href="@{/profile}" th:classappend="${active == 'profile' ? 'active' : ''}"
+           th:attr="aria-current=${active == 'profile' ? 'page' : null}">Thông tin cá nhân</a>
+        <a th:href="@{/profile/license}" th:classappend="${active == 'license' ? 'active' : ''}"
+           th:attr="aria-current=${active == 'license' ? 'page' : null}">
+            Giấy phép lái xe
+            <span th:if="${license == null}" class="badge badge-gray">Chưa tải lên</span>
+            <th:block th:if="${license != null}" th:switch="${license.verificationStatus}">
+                <span th:case="${T(com.example.QuanLyChoThueXeDien.license.entities.DrivingLicense).VERIFIED}" class="badge badge-green">Đã xác minh</span>
+                <span th:case="${T(com.example.QuanLyChoThueXeDien.license.entities.DrivingLicense).UNVERIFIED}" class="badge badge-amber">Chờ duyệt</span>
+                <span th:case="${T(com.example.QuanLyChoThueXeDien.license.entities.DrivingLicense).REJECTED}" class="badge badge-red">Bị từ chối</span>
+                <span th:case="*" class="badge badge-gray" th:text="${license.verificationStatus}"></span>
+            </th:block>
+        </a>
+        <a th:href="@{/bookings}">Đơn của tôi</a>
+        <form th:action="@{/logout}" method="post"><button type="submit" class="side-logout">Đăng xuất</button></form>
+    </nav>
+</aside>
+</body>
+</html>

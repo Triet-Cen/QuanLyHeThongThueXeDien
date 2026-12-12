@@ -3,6 +3,8 @@ package com.example.QuanLyChoThueXeDien.vehicle.controllers;
 
 import com.example.QuanLyChoThueXeDien.VehicleModel.entities.VehicleModel;
 import com.example.QuanLyChoThueXeDien.VehicleModel.services.VehicleModelService;
+import com.example.QuanLyChoThueXeDien.pricing.services.RentalQuoteService;
+import com.example.QuanLyChoThueXeDien.search.services.VehicleSearchService;
 import com.example.QuanLyChoThueXeDien.vehicle.service.VehicleService;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Controller;
@@ -12,18 +14,26 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.security.Principal;
+import java.time.LocalDate;
+import java.time.ZoneId;
 
 @Controller
 public class CustomerVehicleModelController {
 
     private final VehicleModelService modelService;
     private final VehicleService vehicleService;
+    private final VehicleSearchService searchService;
+    private final RentalQuoteService rentalQuoteService;
 
 
     public CustomerVehicleModelController(VehicleModelService modelService,
-                                          VehicleService vehicleService) {
+                                          VehicleService vehicleService,
+                                          VehicleSearchService searchService,
+                                          RentalQuoteService rentalQuoteService) {
         this.modelService = modelService;
         this.vehicleService = vehicleService;
+        this.searchService = searchService;
+        this.rentalQuoteService = rentalQuoteService;
     }
 
     @GetMapping("/models/{id}")
@@ -42,9 +52,13 @@ public class CustomerVehicleModelController {
                         "Mẫu xe không tồn tại"
                 ));
 
+        LocalDate today = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
+
         model.addAttribute("email", principal.getName());
         model.addAttribute("vehicleModel", vehicleModel);
         model.addAttribute("vehicles", vehicleService.findByModelId(id));
+        model.addAttribute("dailyRate", rentalQuoteService.displayDailyRates(today).get(id));
+        model.addAttribute("stations", searchService.bookingStations(id));
 
         return "user/model-detail";
     }

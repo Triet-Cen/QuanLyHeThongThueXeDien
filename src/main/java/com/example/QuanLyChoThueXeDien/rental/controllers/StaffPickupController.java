@@ -96,6 +96,8 @@ public class StaffPickupController {
             LocalDate pickupDate,
 
             @RequestParam(name = "handoverImages", required = false) List<MultipartFile> handoverImages,
+            @RequestParam(name = "failureDescription", defaultValue = "") String failureDescription,
+            @RequestParam(name = "failureSeverity", defaultValue = "") String failureSeverity,
             @ModelAttribute HandoverForm handoverForm,
             BindingResult handoverErrors,
             Principal principal,
@@ -128,6 +130,15 @@ public class StaffPickupController {
                     redirect.addFlashAttribute(
                             "successMessage",
                             "Rental marked as NO_SHOW successfully."
+                    );
+                }
+
+                case "vehicle-failure" -> {
+                    pickupService.reportVehicleFailure(email, selectedId, failureDescription, failureSeverity);
+
+                    redirect.addFlashAttribute(
+                            "successMessage",
+                            "Đã ghi nhận sự cố, xe chuyển sang Bảo trì. Admin sẽ xử lý hủy đơn do doanh nghiệp."
                     );
                 }
 

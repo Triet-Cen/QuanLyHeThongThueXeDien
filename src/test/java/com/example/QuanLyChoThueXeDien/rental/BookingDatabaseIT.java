@@ -54,7 +54,9 @@ import static org.junit.jupiter.api.Assertions.*;
 class BookingDatabaseIT {
     @Configuration @EnableTransactionManagement
     @EnableJpaRepositories(basePackages = "com.example.QuanLyChoThueXeDien")
-    @Import({BookingService.class, RentalQuoteService.class, PaymentRepository.class, PaymentService.class, VnPayGateway.class})
+    @Import({BookingService.class, RentalQuoteService.class, PaymentRepository.class, PaymentService.class, VnPayGateway.class,
+        com.example.QuanLyChoThueXeDien.vehicle.service.VehicleStatusService.class, RentalRefundService.class,
+        com.example.QuanLyChoThueXeDien.rental.repositories.AdminRentalRepository.class})
     static class Config {
         @Bean DataSource dataSource() throws Exception {
             var source = new DriverManagerDataSource(System.getenv("BOOKING_TEST_DB_URL"),
@@ -73,6 +75,8 @@ class BookingDatabaseIT {
         }
         @Bean PlatformTransactionManager transactionManager(EntityManagerFactory factory) { return new JpaTransactionManager(factory); }
         @Bean JdbcTemplate paymentJdbc(DataSource source) { return new JdbcTemplate(source); }
+        @Bean org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate adminJdbc(DataSource source) {
+            return new org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate(source); }
         @Bean AtomicBoolean failNotification() { return new AtomicBoolean(); }
         @Bean @Primary EntityManager entityManager(EntityManagerFactory factory, AtomicBoolean failNotification) {
             EntityManager delegate = SharedEntityManagerCreator.createSharedEntityManager(factory);
@@ -356,25 +360,35 @@ class BookingDatabaseIT {
             }
         }
 
-        @Test void ar12_13_29_companyCancellationRequiresIncidentAndRefundEvidence() {
+        @Test void ar12_13_29_companyCancellationAtPickupCreatesFullRefundOnce() {
             assertEquals("00",payments.handleIpn(callback));
             db.update("UPDATE tai_khoan SET VaiTro='ADMIN' WHERE MaTK=?",fixture.accountB());
-            assertThrows(IllegalArgumentException.class,()->service.cancelForNoReplacement(fixture.b(),rentalId,"Xe hỏng"));
-            var repo=new com.example.QuanLyChoThueXeDien.rental.repositories.AdminRentalRepository(
-                new org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate(db));
-            var refunds=new RentalRefundService(repo,db,new RentalClock(clock));
             try {
-                db.update("INSERT INTO nhan_vien(MaTK,MaTram,HoTen,SoDienThoai,TrangThaiLamViec) VALUES(?,?,'Fixture','0900000000','ACTIVE')",fixture.accountA(),fixture.station());
-                db.update("""
-                    INSERT INTO bao_cao_su_co(MaXe,MaDonThue,MaNVLap,ThoiGianPhatHien,MoTaSuCo,MucDo,TrangThaiXuLy)
-                    SELECT ?,?,MaNV,NOW(),'Fixture','HIGH','NO_REPLACEMENT' FROM nhan_vien WHERE MaTK=?
-                    """,fixture.x(),rentalId,fixture.accountA());
-                service.cancelForNoReplacement(fixture.b(),rentalId,"Xe hỏng");
-                assertEquals(0,db.queryForObject("SELECT COUNT(*) FROM hoan_tien WHERE MaDonThue=?",Integer.class,rentalId));
+                // Đến giờ nhận, xe giao được: không hủy được.
+                clock.instant.set(start.atZone(RentalClock.ZONE).toInstant());
+                assertThrows(IllegalArgumentException.class,()->service.cancelByCompany(fixture.b(),rentalId,"Xe hỏng"));
+
+                // Xe vào bảo trì nhưng chưa đến giờ nhận: không hủy được.
+                db.update("INSERT INTO bao_tri_xe(MaXe,LyDoBaoTri,NgayBatDau,TrangThaiBaoTri) VALUES(?,'Fixture',?,'PENDING')",
+                    fixture.x(),start.minusDays(1));
+                db.update("UPDATE xe SET TrangThaiXe='Maintenance' WHERE MaXe=?",fixture.x());
+                clock.instant.set(start.minusMinutes(1).atZone(RentalClock.ZONE).toInstant());
+                assertThrows(IllegalArgumentException.class,()->service.cancelByCompany(fixture.b(),rentalId,"Xe hỏng"));
+
+                // Đến giờ nhận, xe vẫn bảo trì: hủy, tạo đúng 1 hồ sơ hoàn BR41 gắn giao dịch gốc.
+                clock.instant.set(start.atZone(RentalClock.ZONE).toInstant());
+                assertTrue(service.cancelByCompany(fixture.b(),rentalId,"Xe hỏng").isPresent());
+                assertEquals("CANCELLED",db.queryForObject("SELECT TrangThaiDon FROM don_thue_xe WHERE MaDonThue=?",String.class,rentalId));
+                assertEquals("Maintenance",db.queryForObject("SELECT TrangThaiXe FROM xe WHERE MaXe=?",String.class,fixture.x()));
+                assertTrue(service.cancelByCompany(fixture.b(),rentalId,"Xe hỏng").isEmpty());
+                assertEquals(1,db.queryForObject("""
+                    SELECT COUNT(*) FROM hoan_tien h JOIN giao_dich_thanh_toan g ON g.MaGD=h.MaGDGoc
+                    WHERE h.MaDonThue=? AND h.LyDoHoan='BR41' AND h.TrangThaiHoanTien='PENDING' AND h.SoTienHoan=g.SoTien
+                    """,Integer.class,rentalId));
+                assertEquals(1,db.queryForObject("SELECT COUNT(*) FROM hoan_tien WHERE MaDonThue=?",Integer.class,rentalId));
             } finally {
                 db.update("DELETE FROM hoan_tien WHERE MaDonThue=?",rentalId);
-                db.update("DELETE FROM bao_cao_su_co WHERE MaDonThue=?",rentalId);
-                db.update("DELETE FROM nhan_vien WHERE MaTK=?",fixture.accountA());
+                db.update("DELETE FROM bao_tri_xe WHERE MaXe=?",fixture.x());
             }
         }
 
@@ -395,7 +409,7 @@ class BookingDatabaseIT {
             assertTrue(result.rows().stream().anyMatch(row->row.get("MaDonThue").equals(rentalId)));
             assertEquals("00",payments.handleIpn(callback));
             assertEquals(1,repo.records(rentalId).get("Giao dịch").size());
-            assertEquals(service.view(fixture.a(),rentalId).getTotalAmount(),repo.rental(rentalId).get("TongTienThue"));
+            assertEquals(service.view(fixture.a(),rentalId).getTotalAmount(),repo.rental(rentalId,LocalDateTime.now()).get("TongTienThue"));
         }
 
         @Test void vp10_17_rollbackThenConcurrentRetriesAllocateExactlyOnce() throws Exception {

@@ -87,6 +87,8 @@ public class AdminVehicleController {
 
     private String renderForm(Vehicle vehicle, Model model) {
         model.addAttribute("vehicleId", vehicle == null ? null : vehicle.getVehicleId());
+        model.addAttribute("batteryLocked",
+                vehicle != null && "Maintenance".equalsIgnoreCase(vehicle.getVehicleStatus()));
         model.addAttribute("vehicleModels", vehicleService.modelsForForm(
                 vehicle == null ? null : vehicle.getVehicleModel().getModelId()));
         model.addAttribute("stations", vehicleService.stationsForForm(

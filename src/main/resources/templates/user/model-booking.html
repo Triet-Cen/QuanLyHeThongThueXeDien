@@ -4,6 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title th:text="|Đặt ${vehicleModel.modelName} - E-Vehicle Rental|">Đặt xe</title>
+    <link rel="stylesheet" th:href="@{/css/customer-v2.css}">
     <link rel="stylesheet" th:href="@{/css/customer.css}">
     <link rel="stylesheet" th:href="@{/css/home.css}">
 </head>
@@ -40,11 +41,11 @@
             </div>
             <div class="search-field">
                 <label for="startAt">Ngày giờ nhận xe</label>
-                <input type="datetime-local" step="1" th:field="*{startAt}" required>
+                <input type="datetime-local" id="startAt" name="startAt" th:value="${searchForm.startAt != null ? #temporals.format(searchForm.startAt, 'yyyy-MM-dd''T''HH:mm') : ''}" required>
             </div>
             <div class="search-field">
                 <label for="endAt">Ngày giờ trả xe</label>
-                <input type="datetime-local" step="1" th:field="*{endAt}" required>
+                <input type="datetime-local" id="endAt" name="endAt" th:value="${searchForm.endAt != null ? #temporals.format(searchForm.endAt, 'yyyy-MM-dd''T''HH:mm') : ''}" required>
             </div>
             <div class="search-actions">
                 <button type="submit" class="search-submit">Tiếp tục đặt xe</button>
@@ -52,5 +53,6 @@
         </form>
     </section>
 </main>
+<script th:src="@{/js/rental-picker.js}" defer></script>
 </body>
 </html>

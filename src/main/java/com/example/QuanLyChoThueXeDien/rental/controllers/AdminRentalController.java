@@ -50,15 +50,17 @@ public class AdminRentalController {
     @GetMapping("/{id}")
     String detail(@PathVariable int id,Model model) {
         model.addAttribute("statuses",AdminRentalRepository.STATUSES);
-        model.addAttribute("r",rentals.rental(id));
+        model.addAttribute("r",rentals.rental(id,clock.now()));
         model.addAttribute("sections",rentals.records(id));
         return "admin/rental-detail";
     }
     @PostMapping("/{id}/cancel-company")
     String cancel(@PathVariable int id,@RequestParam String reason,Principal principal,RedirectAttributes redirect) {
         try {
-            bookings.cancelForNoReplacement(principal.getName(),id,reason);
-            redirect.addFlashAttribute("message","Đơn đã hủy. Quyền hoàn BR41 được xử lý bên ngoài ứng dụng.");
+            boolean refunded=bookings.cancelByCompany(principal.getName(),id,reason).isPresent();
+            redirect.addFlashAttribute("message",refunded
+                ? "Đã hủy đơn do doanh nghiệp và tạo hồ sơ hoàn 100% tiền thuê (BR41). Khách đã được thông báo."
+                : "Đơn đã ở trạng thái hủy. Không tạo hồ sơ hoàn mới; kiểm tra mục Hoàn tiền và Giao dịch để đối soát.");
         } catch(IllegalArgumentException e) { redirect.addFlashAttribute("message",e.getMessage()); }
         return "redirect:/admin/rentals/"+id;
     }

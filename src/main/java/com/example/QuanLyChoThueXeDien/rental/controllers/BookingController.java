@@ -30,6 +30,7 @@ public class BookingController {
     @GetMapping
     public String list(Principal principal, Model model) {
         model.addAttribute("rentals", service.own(principal.getName()));
+        model.addAttribute("now", clock.now());
         model.addAttribute("email", principal.getName());
         return "user/bookings";
     }

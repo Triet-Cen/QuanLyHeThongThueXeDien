@@ -17,7 +17,11 @@ import com.example.QuanLyChoThueXeDien.rental.services.RentalClock;
 import com.example.QuanLyChoThueXeDien.rental.services.StaffPickupService;
 import com.example.QuanLyChoThueXeDien.station.entities.Station;
 import com.example.QuanLyChoThueXeDien.vehicle.entities.Vehicle;
+import com.example.QuanLyChoThueXeDien.maintenance.repositories.VehicleMaintenanceRepository;
+import com.example.QuanLyChoThueXeDien.maintenance.services.MaintenanceNotificationService;
+import com.example.QuanLyChoThueXeDien.returning.repositories.ExtraFeeRepository;
 import com.example.QuanLyChoThueXeDien.vehicle.repositories.VehicleRepository;
+import com.example.QuanLyChoThueXeDien.vehicle.service.VehicleStatusService;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -39,6 +43,7 @@ import static org.mockito.Mockito.*;
 class StaffPickupHandoverTests {
     private final RentalRepository rentals = mock(RentalRepository.class);
     private final VehicleRepository vehicles = mock(VehicleRepository.class);
+    private final VehicleMaintenanceRepository maintenances = mock(VehicleMaintenanceRepository.class);
     private final AccountRepository accounts = mock(AccountRepository.class);
     private final DrivingLicenseRepository licenses = mock(DrivingLicenseRepository.class);
     private final PaymentRepository payments = mock(PaymentRepository.class);
@@ -46,8 +51,11 @@ class StaffPickupHandoverTests {
     private final EntityManager em = mock(EntityManager.class);
     private final CloudinaryHandoverImages images = mock(CloudinaryHandoverImages.class);
     private final LicenseVerifierRepository staffProfiles = mock(LicenseVerifierRepository.class);
+    private final ExtraFeeRepository incidents = mock(ExtraFeeRepository.class);
+    private final MaintenanceNotificationService maintenanceNotifications = mock(MaintenanceNotificationService.class);
     private final StaffPickupService service = new StaffPickupService(rentals, vehicles, accounts, licenses,
-            payments, clock, em, images, staffProfiles);
+            payments, clock, em, images, staffProfiles, maintenances,
+            new VehicleStatusService(maintenances, rentals), incidents, maintenanceNotifications);
     private final TestTransactions transactions = new TestTransactions();
     private final Rental rental = new Rental();
     private final HandoverForm form = new HandoverForm();
@@ -97,6 +105,41 @@ class StaffPickupHandoverTests {
         when(payments.isRentalPaid(123)).thenReturn(true);
         when(clock.now()).thenReturn(now);
         when(images.uploadImages(123, List.of())).thenReturn(uploadedIds);
+    }
+
+    // ==================== BR47: xe không đạt khi giao ====================
+
+    @Test void vehicleFailureRecordsIncidentOpensMaintenanceAndKeepsRentalBooked() {
+        rental.getVehicle().setVehicleModel(mock(com.example.QuanLyChoThueXeDien.VehicleModel.entities.VehicleModel.class));
+        when(staffProfile.getStation()).thenReturn(rental.getPickupStation());
+        when(incidents.insertIncident(3, 123, 99, now, "Phanh kêu", "HIGH", null)).thenReturn(55);
+        when(maintenances.findOpenMaintenanceIdsForPickup(3)).thenReturn(List.of(), List.of(77));
+
+        service.reportVehicleFailure("staff", 123, " Phanh kêu ", "HIGH");
+
+        verify(maintenances).openMaintenance(eq(3), eq(55), startsWith("Xe không đạt khi giao đơn #123: Phanh kêu"), eq(now));
+        assertEquals("BOOKED", rental.getStatus());
+        assertEquals("Maintenance", rental.getVehicle().getVehicleStatus());
+        verify(maintenanceNotifications).notifyStationAndAdmins(same(rental.getVehicle()), eq(7),
+                anyString(), contains("hoàn 100%"), eq(now));
+    }
+
+    @Test void vehicleFailureFromAnotherStationIsRejected() {
+        var other = new Station();
+        other.setStationId(2);
+        when(staffProfile.getStation()).thenReturn(other);
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.reportVehicleFailure("staff", 123, "Phanh kêu", "HIGH"));
+        verifyNoInteractions(incidents);
+        verify(maintenances, never()).openMaintenance(any(), any(), any(), any());
+        assertEquals("Booked", rental.getVehicle().getVehicleStatus());
+    }
+
+    @Test void vehicleFailureNeedsDescriptionAndSeverity() {
+        assertThrows(IllegalArgumentException.class, () -> service.reportVehicleFailure("staff", 123, "  ", "HIGH"));
+        assertThrows(IllegalArgumentException.class, () -> service.reportVehicleFailure("staff", 123, "Phanh kêu", "X"));
+        verifyNoInteractions(incidents);
     }
 
     private void confirm() {

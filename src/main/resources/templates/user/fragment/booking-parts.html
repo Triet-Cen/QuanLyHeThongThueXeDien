@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- current: 2 = Xác nhận, 3 = Thanh toán -->
+<div class="stepper" th:fragment="stepper(current)">
+    <ol>
+        <li th:each="label, it : ${ {'Chọn xe', 'Xác nhận', 'Thanh toán'} }"
+            th:classappend="${it.count < current ? 'done' : (it.count == current ? 'current' : '')}"
+            th:attr="aria-current=${it.count == current ? 'step' : null}"><b th:text="${it.count < current ? '✓' : it.count}">1</b>[[${label}]]</li>
+    </ol>
+</div>
+
+<div th:fragment="schedule(startAt, endAt, stationName, days)" th:remove="tag"
+     th:with="weekdays=${ {'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ nhật'} }">
+    <div class="timeline">
+        <div class="tl-item"><span class="tl-dot"></span><div>
+            <p class="muted small">Nhận xe</p>
+            <p class="tl-time" th:text="|${weekdays[startAt.dayOfWeek.value - 1]}, ${#temporals.format(startAt, 'dd/MM/yyyy · HH:mm')}|"></p>
+            <p class="muted small" th:text="${stationName}"></p>
+        </div></div>
+        <div class="tl-item"><span class="tl-dot tl-end"></span><div>
+            <p class="muted small">Trả xe</p>
+            <p class="tl-time" th:text="|${weekdays[endAt.dayOfWeek.value - 1]}, ${#temporals.format(endAt, 'dd/MM/yyyy · HH:mm')}|"></p>
+            <p class="muted small">Trả lại đúng trạm nhận</p>
+        </div></div>
+    </div>
+    <p class="tl-days"><strong th:text="|${days} ngày|"></strong> tính thuê</p>
+</div>
+
+<div class="mini-car xn-car" th:fragment="car(modelName, imageUrl, description, vehicleId, licensePlate)">
+    <div class="car-img">
+        <img th:if="${!#strings.isEmpty(imageUrl)}" th:src="@{${imageUrl}}" th:alt="${modelName}">
+        <span class="placeholder" th:if="${#strings.isEmpty(imageUrl)}">Chưa có ảnh</span>
+    </div>
+    <div>
+        <h2 th:text="${modelName}"></h2>
+        <p class="muted" th:if="${!#strings.isEmpty(description)}" th:text="${description}"></p>
+        <div class="xn-tags">
+            <span class="badge badge-gray" th:text="|Mã xe XE${vehicleId}|"></span>
+            <span class="badge badge-gray" th:text="${licensePlate}"></span>
+        </div>
+    </div>
+</div>
+
+<!-- Tiền thuê đã chốt trên đơn -->
+<div class="rows" th:fragment="costs(rental)">
+    <div class="row"><span>Đơn giá</span><span th:text="|${#numbers.formatDecimal(rental.dailyRate, 1, 'POINT', 0, 'COMMA')}đ/ngày|"></span></div>
+    <div class="row"><span>Số ngày</span><span th:text="|${rental.rentalDays} ngày|"></span></div>
+    <div class="row"><span>Tiền thuê</span><span th:text="|${#numbers.formatDecimal(rental.rentalAmount, 1, 'POINT', 0, 'COMMA')}đ|"></span></div>
+    <div class="row"><span>Mã giảm</span><span th:text="${rental.couponCode == null ? 'Không áp dụng' : rental.couponCode}"></span></div>
+    <div class="row" th:if="${rental.discountAmount != null and rental.discountAmount.signum() > 0}"><span>Tiền giảm</span><span th:text="|−${#numbers.formatDecimal(rental.discountAmount, 1, 'POINT', 0, 'COMMA')}đ|"></span></div>
+    <div class="row total"><span>Tổng thanh toán</span><span th:text="|${#numbers.formatDecimal(rental.totalAmount, 1, 'POINT', 0, 'COMMA')}đ|"></span></div>
+</div>
+
+<section class="license-reminder" role="note" th:fragment="licenseReminder">
+    <span class="license-reminder-icon" aria-hidden="true">!</span>
+    <div>
+        <h2>Nhớ mang GPLX bản gốc đến trạm</h2>
+        <p>Nhân viên phải đối chiếu GPLX trước khi giao xe. <strong>Không có GPLX hợp lệ, trạm sẽ không giao xe.</strong></p>
+    </div>
+</section>
+
+<!-- rentalId null khi chưa tạo đơn -->
+<ul class="checklist" th:fragment="pickupChecklist(rentalId)">
+    <li class="checklist-key"><strong>Mang GPLX hạng B bản gốc đã xác minh và CCCD bản gốc.</strong></li>
+    <li th:if="${rentalId != null}" th:text="|Đọc mã đơn #${rentalId} cho nhân viên tại trạm.|"></li>
+    <li th:text="${T(com.example.QuanLyChoThueXeDien.rental.services.RentalHours).MESSAGE}"></li>
+    <li>Hủy trước giờ nhận xe được hoàn tiền thuê theo chính sách.</li>
+</ul>
+</body>
+</html>

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chọn lịch nhận/trả xe | E-Vehicle Rental</title>
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<div class="demo-bar"><div class="container"><span>BẢN DEMO:</span><a href="index.html" class="">Trang chủ</a><a href="mau-xe.html" class="">Mẫu xe</a><a href="chi-tiet-xe.html" class="">Chi tiết xe</a><a href="xac-nhan.html" class="">Xác nhận đặt xe</a><a href="dat-xe.html" class="">Đặt xe & thanh toán</a><a href="don-cua-toi.html" class="">Đơn của tôi</a><a href="ho-so.html" class="">Hồ sơ & GPLX</a><a href="chon-lich.html" class="active">Chọn lịch (3 mẫu)</a></div></div>
+<header class="site-header">
+  <div class="container">
+    <a class="logo" href="index.html"><span class="logo-mark">EV</span>E-Vehicle Rental</a>
+    <nav class="nav" aria-label="Điều hướng chính"><a href="index.html" class="active">Trang chủ</a><a href="mau-xe.html" class="">Mẫu xe</a><a href="index.html#cach-thue" class="">Cách thuê</a><a href="don-cua-toi.html" class="">Đơn của tôi</a></nav>
+    <a class="user-chip" href="ho-so.html"><span class="avatar">MT</span><span class="name">Minh Triết</span></a>
+  </div>
+</header>
+<main>
+<div class="container" style="max-width:1080px">
+  <div class="page-head">
+    <h1>Chọn lịch nhận và trả xe</h1>
+    <p>3 mẫu để so sánh. Ngày hiện theo dd/MM/yyyy, không có giây. Chỉ chọn được giờ trong khung 07:30–11:30 và 13:00–17:00.</p>
+  </div>
+
+  <!-- ===== Mẫu A: lịch khoảng ngày ===== -->
+  <section class="card card-pad picker-demo" id="mau-a">
+    <div class="demo-head"><div><span class="tag">Mẫu A</span><h2>Lịch 2 tháng, bấm ngày nhận rồi ngày trả</h2></div>
+      <p class="muted small">Hợp với màn hình rộng. Giống các trang đặt phòng khách sạn.</p></div>
+    <div class="a-layout">
+      <div>
+        <div class="cal-nav"><button type="button" class="icon-btn" data-a-nav="-1" aria-label="Tháng trước">‹</button><button type="button" class="icon-btn" data-a-nav="1" aria-label="Tháng sau">›</button></div>
+        <div class="cal-pair" id="a-cal"></div>
+        <p class="muted small" id="a-hint"></p>
+      </div>
+      <div class="stack">
+        <div class="wheels-pair"><div><p class="lbl">Giờ nhận xe</p><div class="wheels" id="a-t1"></div></div>
+        <div><p class="lbl">Giờ trả xe</p><div class="wheels" id="a-t2"></div></div></div>
+        <p class="muted small">Vuốt hoặc lăn chuột để chọn giờ. Trạm giao và nhận xe 07:30–11:30 và 13:00–17:00, nghỉ trưa 11:30–13:00.</p>
+        <div class="summary" id="a-sum"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== Mẫu B: chọn nhanh + số ngày ===== -->
+  <section class="card card-pad picker-demo" id="mau-b">
+    <div class="demo-head"><div><span class="tag">Mẫu B</span><h2>Chọn nhanh ngày nhận, rồi chọn số ngày thuê</h2></div>
+      <p class="muted small">Ít bấm nhất, hợp điện thoại. Vì giá tính theo mỗi 24 giờ nên giờ trả tự bằng giờ nhận.</p></div>
+    <p class="lbl">Ngày nhận</p>
+    <div class="day-row" id="b-days"></div>
+    <p class="lbl" style="margin-top:16px">Giờ nhận</p>
+    <div class="chips" id="b-times"></div>
+    <div class="b-bottom">
+      <div>
+        <p class="lbl">Số ngày thuê</p>
+        <div class="stepper-num"><button type="button" class="icon-btn" data-b-days="-1" aria-label="Bớt một ngày">−</button><strong id="b-n">2</strong><button type="button" class="icon-btn" data-b-days="1" aria-label="Thêm một ngày">+</button></div>
+        <div class="chips" style="margin-top:10px"><button type="button" class="chip" data-b-preset="1">1 ngày</button><button type="button" class="chip" data-b-preset="2">2 ngày</button><button type="button" class="chip" data-b-preset="3">3 ngày</button><button type="button" class="chip" data-b-preset="7">1 tuần</button></div>
+      </div>
+      <div class="summary" id="b-sum"></div>
+    </div>
+  </section>
+
+  <!-- ===== Mẫu C: 2 ô nhập, bấm mở lịch nhỏ ===== -->
+  <section class="card card-pad picker-demo" id="mau-c">
+    <div class="demo-head"><div><span class="tag">Mẫu C</span><h2>Giữ 2 ô như form hiện tại, bấm vào mở lịch nhỏ</h2></div>
+      <p class="muted small">Đổi ít nhất so với giao diện đang có. Chọn xong ngày nhận thì tự mở ô ngày trả.</p></div>
+    <div class="c-fields">
+      <div class="c-field" data-c="0"><p class="lbl">Nhận xe</p><button type="button" class="c-input" aria-haspopup="dialog"><span class="c-ico" aria-hidden="true">▦</span><span class="c-val"></span></button><div class="pop" hidden></div></div>
+      <div class="c-field" data-c="1"><p class="lbl">Trả xe</p><button type="button" class="c-input" aria-haspopup="dialog"><span class="c-ico" aria-hidden="true">▦</span><span class="c-val"></span></button><div class="pop" hidden></div></div>
+      <button type="button" class="btn btn-primary c-go">Tìm xe</button>
+    </div>
+    <div class="summary" id="c-sum" style="margin-top:16px"></div>
+  </section>
+</div>
+
+</main>
+<footer class="site-footer">
+  <div class="container">
+    <span>© 2026 E-Vehicle Rental · Thuê ô tô điện theo ngày</span>
+    <span>Hỗ trợ: 1900 0000 · 7:00–22:00 mỗi ngày</span>
+  </div>
+</footer>
+<script src="demo.js"></script>
+</body>
+</html>

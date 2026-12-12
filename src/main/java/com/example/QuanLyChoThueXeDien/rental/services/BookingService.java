@@ -4,12 +4,14 @@ import com.example.QuanLyChoThueXeDien.auth.entities.*;
 import com.example.QuanLyChoThueXeDien.auth.repositories.*;
 import com.example.QuanLyChoThueXeDien.license.entities.DrivingLicense;
 import com.example.QuanLyChoThueXeDien.license.repositories.DrivingLicenseRepository;
+import com.example.QuanLyChoThueXeDien.maintenance.repositories.VehicleMaintenanceRepository;
 import com.example.QuanLyChoThueXeDien.pricing.services.RentalQuoteService;
 import com.example.QuanLyChoThueXeDien.rental.dtos.*;
 import com.example.QuanLyChoThueXeDien.rental.entities.*;
 import com.example.QuanLyChoThueXeDien.rental.repositories.*;
 import com.example.QuanLyChoThueXeDien.vehicle.entities.Vehicle;
 import com.example.QuanLyChoThueXeDien.vehicle.repositories.VehicleRepository;
+import com.example.QuanLyChoThueXeDien.vehicle.service.VehicleStatusService;
 import jakarta.persistence.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -31,6 +33,9 @@ public class BookingService {
     private final RentalQuoteService pricing;
     private final RentalClock clock;
     private final EntityManager em;
+    private final VehicleStatusService vehicleStatuses;
+    private final VehicleMaintenanceRepository maintenances;
+    private final RentalRefundService refunds;
 
     @Transactional
     public BookingQuote quote(String email, BookingForm form) {
@@ -155,22 +160,63 @@ public class BookingService {
         return rental;
     }
 
+    /**
+     * BR41: không điều phối xe thay. Đã đến giờ nhận mà xe không giao được (bảo trì, đơn trước chưa trả)
+     * thì Admin hủy đơn và tạo hồ sơ hoàn 100% tiền thuê đã thanh toán. Đơn đã hủy thì bỏ qua.
+     * Trả về số tiền hoàn đã tạo hồ sơ; rỗng nếu đơn đã hủy trước đó hoặc không tìm thấy giao dịch gốc.
+     */
     @Transactional
-    public void cancelForNoReplacement(String email, int id, String reason) {
+    public Optional<BigDecimal> cancelByCompany(String email, int id, String reason) {
         Account actor = accounts.findByEmail(email).orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));
         em.refresh(actor, LockModeType.PESSIMISTIC_WRITE);
         if (!"ADMIN".equalsIgnoreCase(actor.getRole()) || !"ACTIVE".equalsIgnoreCase(actor.getStatus()))
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
-        Rental rental = lockRental(null,id);
-        if ("CANCELLED".equalsIgnoreCase(rental.getStatus())) return;
-        if (reason == null || reason.isBlank() || reason.length()>500)
+        Rental rental = lockRental(null, id);
+        if ("CANCELLED".equalsIgnoreCase(rental.getStatus())) return Optional.empty();
+        if (reason == null || reason.isBlank() || reason.strip().length() > 500)
             throw new IllegalArgumentException("Vui lòng nhập lý do hủy, tối đa 500 ký tự.");
-        var incidents = em.createNativeQuery("""
-            SELECT MaSuCo FROM bao_cao_su_co WHERE MaDonThue=:id AND MaXe=:vehicle
-            AND TrangThaiXuLy='NO_REPLACEMENT' ORDER BY MaSuCo DESC LIMIT 1 FOR UPDATE
-            """).setParameter("id",id).setParameter("vehicle",rental.getVehicle().getVehicleId()).getResultList();
-        if (incidents.isEmpty()) throw new IllegalArgumentException("Cần kết luận của Staff về việc không có xe thay.");
-        cancelBooked(rental,actor,"BR41 – sự cố #"+incidents.get(0)+" – "+reason.trim(),clock.now());
+        if (!"BOOKED".equalsIgnoreCase(rental.getStatus()))
+            throw new IllegalArgumentException("Chỉ hủy được đơn Đã đặt và chưa bàn giao.");
+        LocalDateTime now = clock.now();
+        if (now.isBefore(rental.getStartAt()))
+            throw new IllegalArgumentException("Chưa đến giờ nhận xe. Xe có thể được bảo trì xong trước giờ nhận.");
+
+        String cause = companyCancelCause(rental);
+        if (cause == null)
+            throw new IllegalArgumentException("Xe vẫn giao được (không bảo trì, không bị đơn khác giữ). Không thể hủy do doanh nghiệp.");
+
+        cancelBooked(rental, actor, "BR41 – Hủy do doanh nghiệp: " + cause + " – " + reason.strip(), now);
+        Optional<BigDecimal> refund = refunds.createCompanyRefund(id, now);
+        refund.ifPresent(amount -> {
+            BookingNotification notification = new BookingNotification();
+            notification.setAccountId(rental.getCustomer().getAccount().getAccountId());
+            notification.setTitle("Hoàn tiền do doanh nghiệp hủy đơn");
+            notification.setContent("Đơn #" + id + " được hoàn 100% tiền thuê đã thanh toán: "
+                + amount.setScale(0, java.math.RoundingMode.HALF_UP).toPlainString() + " đ. Vui lòng mở chi tiết đơn để nhập tài khoản nhận hoàn.");
+            notification.setSentAt(now);
+            em.persist(notification);
+        });
+        return refund;
+    }
+
+    // Lý do xe không giao được; null nếu xe vẫn giao được. Gọi sau khi đã khóa xe và đơn.
+    private String companyCancelCause(Rental rental) {
+        Vehicle vehicle = rental.getVehicle();
+        List<String> causes = new ArrayList<>();
+        List<Integer> openMaintenance = maintenances.findOpenMaintenanceIdsForPickup(vehicle.getVehicleId());
+        if (!openMaintenance.isEmpty())
+            causes.add("xe đang bảo trì (phiếu BT" + openMaintenance.get(0) + ")");
+        else if ("Maintenance".equalsIgnoreCase(vehicle.getVehicleStatus()))
+            causes.add("xe đang bảo trì");
+        if (rentals.findOtherPickupStatuses(vehicle.getVehicleId(), rental.getRentalId()).contains("RENTED"))
+            causes.add("đơn trước của xe chưa trả (BR64)");
+        if (causes.isEmpty()) return null;
+
+        List<?> incidents = em.createNativeQuery(
+            "SELECT MaSuCo FROM bao_cao_su_co WHERE MaDonThue=:id ORDER BY MaSuCo DESC LIMIT 1")
+            .setParameter("id", rental.getRentalId()).getResultList();
+        if (!incidents.isEmpty()) causes.add("sự cố lúc giao #" + incidents.get(0) + " (BR47)");
+        return String.join("; ", causes);
     }
 
     private void cancelBooked(Rental rental, Account actor, String reason, LocalDateTime now) {
@@ -189,15 +235,7 @@ public class BookingService {
         } else {
             reason += " – Cần đối soát nguồn thanh toán lịch sử";
         }
-        Vehicle vehicle = rental.getVehicle();
-        var other = em.createNativeQuery("""
-            SELECT UPPER(TrangThaiDon) FROM don_thue_xe WHERE MaXe=:vehicle AND MaDonThue<>:id
-            AND TrangThaiDon IN ('BOOKED','RENTED') FOR UPDATE
-            """).setParameter("vehicle",vehicle.getVehicleId()).setParameter("id",id).getResultList();
-        boolean maintenance = "Maintenance".equalsIgnoreCase(vehicle.getVehicleStatus()) || !em.createNativeQuery(
-            "SELECT MaBaoTri FROM bao_tri_xe WHERE MaXe=:vehicle AND NgayHoanTat IS NULL FOR UPDATE")
-            .setParameter("vehicle",vehicle.getVehicleId()).getResultList().isEmpty();
-        vehicle.setVehicleStatus(other.contains("RENTED") ? "Rented" : maintenance ? "Maintenance" : other.contains("BOOKED") ? "Booked" : "Available");
+        vehicleStatuses.recalculateVehicleStatus(rental.getVehicle(), id);
         rental.setStatus("CANCELLED");
         record(rental,"BOOKED",actor.getAccountId(),reason,now);
     }
@@ -259,6 +297,7 @@ public class BookingService {
             throw new IllegalArgumentException("Vui lòng chọn trạm và nhập đủ ngày giờ nhận, trả.");
         if (form.getStartAt().isBefore(now)) throw new IllegalArgumentException("Giờ nhận xe không được nằm trong quá khứ.");
         if (!form.getEndAt().isAfter(form.getStartAt())) throw new IllegalArgumentException("Giờ trả xe phải sau giờ nhận.");
+        if (!form.isScheduleWithinOpeningHours()) throw new IllegalArgumentException(RentalHours.MESSAGE);
         if (form.getStartAt().getNano() % 1000 != 0 || form.getEndAt().getNano() % 1000 != 0)
             throw new IllegalArgumentException("Độ chính xác thời gian không hợp lệ. Vui lòng chọn lại ngày giờ.");
     }

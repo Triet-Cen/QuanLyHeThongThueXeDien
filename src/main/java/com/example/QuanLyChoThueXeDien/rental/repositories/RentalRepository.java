@@ -96,12 +96,16 @@ public interface RentalRepository extends JpaRepository<Rental, Integer> {
     @Query("select r from Rental r where r.rentalId = :id")
     Optional<Rental> findPickupDetail(@Param("id") Integer id);
 
-    // Đọc trạng thái mới nhất của những đơn khác đang giữ cùng xe.
+    @EntityGraph(attributePaths = {"customer", "pickupStation"})
+    @Query("select r from Rental r where r.vehicle.vehicleId = :vehicleId and upper(r.status) = 'BOOKED' order by r.startAt asc, r.rentalId asc")
+    List<Rental> findBookedByVehicle(@Param("vehicleId") Integer vehicleId);
+
+    // Đọc trạng thái mới nhất của những đơn khác đang giữ cùng xe; rentalId null = lấy mọi đơn.
     @Query(value = """
         select upper(TrangThaiDon)
         from don_thue_xe
         where MaXe = :vehicleId
-          and MaDonThue <> :rentalId
+          and (:rentalId is null or MaDonThue <> :rentalId)
           and upper(TrangThaiDon) in ('BOOKED', 'RENTED')
         order by MaDonThue
         for update

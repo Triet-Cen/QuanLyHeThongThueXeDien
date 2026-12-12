@@ -20,7 +20,7 @@ class AdminRentalTests {
         verifyNoInteractions(db);
     }
     @Test void ar07MissingRentalReturns404() {
-        assertEquals(404,assertThrows(ResponseStatusException.class,()->repo.rental(32)).getStatusCode().value());
+        assertEquals(404,assertThrows(ResponseStatusException.class,()->repo.rental(32,java.time.LocalDateTime.now())).getStatusCode().value());
     }
     @Test void ar01AccountWithoutActiveAdminRecordIsDenied() {
         when(db.queryForObject(anyString(),anyMap(),eq(Integer.class))).thenReturn(0);

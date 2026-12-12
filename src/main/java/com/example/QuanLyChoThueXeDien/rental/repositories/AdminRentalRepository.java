@@ -25,13 +25,20 @@ public class AdminRentalRepository {
 
     public static final Map<String,String> STATUSES = Map.of("PENDING_PAYMENT","Chờ thanh toán","BOOKED","Đã đặt","RENTED","Đang thuê","CANCELLED","Đã hủy","COMPLETED","Hoàn tất","NO_SHOW","Không đến nhận");
 
-    private static final String INCIDENT = "EXISTS (SELECT 1 FROM bao_cao_su_co s WHERE s.MaDonThue=d.MaDonThue AND s.MaXe=d.MaXe AND s.TrangThaiXuLy='NO_REPLACEMENT')";
+    // BR41: đã đến giờ nhận, chưa giao, xe không giao được (bảo trì hoặc đơn trước chưa trả).
+    private static final String COMPANY_CANCELABLE = """
+        (d.TrangThaiDon='BOOKED' AND d.ThoiGianNhanDuKien<=:now
+        AND NOT EXISTS (SELECT 1 FROM bien_ban_giao_xe b WHERE b.MaDonThue=d.MaDonThue)
+        AND (x.TrangThaiXe='Maintenance'
+            OR EXISTS (SELECT 1 FROM bao_tri_xe bt WHERE bt.MaXe=d.MaXe AND bt.NgayHoanTat IS NULL)
+            OR EXISTS (SELECT 1 FROM don_thue_xe o WHERE o.MaXe=d.MaXe AND o.MaDonThue<>d.MaDonThue AND o.TrangThaiDon='RENTED')))
+        """;
 
     private static final Map<String,String> FLAGS = Map.of(
         "expired","d.TrangThaiDon IN ('PENDING_PAYMENT','CHỜ THANH TOÁN') AND d.ThoiHanGiuCho<=:now",
-        "dispatch", INCIDENT,
+        "dispatch", COMPANY_CANCELABLE,
         "fees","EXISTS (SELECT 1 FROM phi_phat_sinh f WHERE f.MaDonThue=d.MaDonThue AND f.TrangThaiThanhToan IN ('UNPAID','CHƯA THANH TOÁN'))",
-        "newRefund","EXISTS (SELECT 1 FROM hoan_tien h WHERE h.MaDonThue=d.MaDonThue AND h.LyDoHoan='BR39' AND h.TrangThaiHoanTien='PENDING')",
+        "newRefund","EXISTS (SELECT 1 FROM hoan_tien h WHERE h.MaDonThue=d.MaDonThue AND h.LyDoHoan IN ('BR39','BR41') AND h.TrangThaiHoanTien='PENDING')",
         "refund","EXISTS (SELECT 1 FROM hoan_tien h WHERE h.MaDonThue=d.MaDonThue AND h.NgayHoanTat IS NULL AND h.TrangThaiHoanTien IN ('PENDING','PROCESSING','Chờ xử lý','Đang xử lý'))");
 
 
@@ -77,8 +84,8 @@ public class AdminRentalRepository {
         return new Results(db.queryForList(HEAD+alerts+JOINS+where+" ORDER BY d.NgayTao DESC,d.MaDonThue DESC LIMIT :size OFFSET :offset",params),count);
     }
 
-    public Map<String,Object> rental(int id) {
-        return db.queryForList(HEAD+", "+INCIDENT+" noReplacement, EXISTS(SELECT 1 FROM bien_ban_giao_xe b WHERE b.MaDonThue=d.MaDonThue) handed "+JOINS+" WHERE d.MaDonThue=:id",Map.of("id",id)).stream().findFirst().orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND));
+    public Map<String,Object> rental(int id, java.time.LocalDateTime now) {
+        return db.queryForList(HEAD+", "+COMPANY_CANCELABLE+" companyCancelable, EXISTS(SELECT 1 FROM bien_ban_giao_xe b WHERE b.MaDonThue=d.MaDonThue) handed "+JOINS+" WHERE d.MaDonThue=:id",Map.of("id",id,"now",now)).stream().findFirst().orElseThrow(()->new ResponseStatusException(HttpStatus.NOT_FOUND));
     }
 
     public Map<String,List<Map<String,Object>>> records(int id) {

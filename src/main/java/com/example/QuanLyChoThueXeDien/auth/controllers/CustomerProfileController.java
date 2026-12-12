@@ -3,6 +3,7 @@ package com.example.QuanLyChoThueXeDien.auth.controllers;
 
 import com.example.QuanLyChoThueXeDien.auth.dtos.ProfileForm;
 import com.example.QuanLyChoThueXeDien.auth.services.CustomerProfileService;
+import com.example.QuanLyChoThueXeDien.license.services.DrivingLicenseService;
 import jakarta.validation.Valid;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -20,15 +21,19 @@ import java.security.Principal;
 public class CustomerProfileController {
 
     private CustomerProfileService profileService;
+    private final DrivingLicenseService drivingLicenseService;
 
-    public CustomerProfileController(CustomerProfileService profileService) {
+    public CustomerProfileController(CustomerProfileService profileService,
+                                     DrivingLicenseService drivingLicenseService) {
         this.profileService = profileService;
+        this.drivingLicenseService = drivingLicenseService;
     }
 
 
     @GetMapping("/profile")
     public  String show(Principal principal, Model model){
         model.addAttribute("email", principal.getName());
+        model.addAttribute("license", drivingLicenseService.own(principal.getName()));
         model.addAttribute("profileForm",
                 profileService.getForm(principal.getName()));
         return "user/profile";
@@ -45,6 +50,7 @@ public class CustomerProfileController {
     {
         if(result.hasErrors()){
             model.addAttribute("email", principal.getName());
+            model.addAttribute("license", drivingLicenseService.own(principal.getName()));
             return "user/profile";
         }
 
