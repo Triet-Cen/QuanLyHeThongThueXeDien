@@ -11,6 +11,7 @@ public record VehicleSearchCard(
         Integer seatCount,
         String categoryName,
         String stationName,
+        long modelVehiclesLeft,
         BigDecimal dailyRate,
         long rentalDays,
         BigDecimal estimatedAmount,

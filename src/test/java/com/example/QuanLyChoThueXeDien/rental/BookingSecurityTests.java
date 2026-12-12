@@ -177,11 +177,12 @@ class BookingSecurityTests {
     @Test void searchDistinguishesTwoVehiclesOfTheSameModelByPlate() throws Exception {
         when(search.options()).thenReturn(new com.example.QuanLyChoThueXeDien.search.dtos.SearchOptions(java.util.List.of(),java.util.List.of(),java.util.List.of()));
         when(search.search(any())).thenReturn(java.util.List.of(
-            new com.example.QuanLyChoThueXeDien.search.dtos.VehicleSearchCard(15,"51K-920.03","BYD ATTO 3",null,"BYD",5,"EV","Trạm A",BigDecimal.TEN,1,BigDecimal.TEN,null),
-            new com.example.QuanLyChoThueXeDien.search.dtos.VehicleSearchCard(16,"51K-920.04","BYD ATTO 3",null,"BYD",5,"EV","Trạm A",BigDecimal.TEN,1,BigDecimal.TEN,null)));
+            new com.example.QuanLyChoThueXeDien.search.dtos.VehicleSearchCard(15,"51K-920.03","BYD ATTO 3",null,"BYD",5,"EV","Trạm A",2,BigDecimal.TEN,1,BigDecimal.TEN,null),
+            new com.example.QuanLyChoThueXeDien.search.dtos.VehicleSearchCard(16,"51K-920.04","BYD ATTO 3",null,"BYD",5,"EV","Trạm A",2,BigDecimal.TEN,1,BigDecimal.TEN,null)));
         mvc.perform(get("/vehicles").param("stationId","1").param("startAt","2030-01-05T10:00:00").param("endAt","2030-01-06T10:00:00"))
             .andExpect(status().isOk())
             .andExpect(content().string(org.hamcrest.Matchers.containsString("XE15")))
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("Còn 2 xe mẫu này tại trạm")))
             .andExpect(content().string(org.hamcrest.Matchers.containsString("51K-920.03")))
             .andExpect(content().string(org.hamcrest.Matchers.containsString("XE16")))
             .andExpect(content().string(org.hamcrest.Matchers.containsString("51K-920.04")))

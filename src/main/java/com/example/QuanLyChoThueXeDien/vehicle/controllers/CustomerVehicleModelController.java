@@ -16,6 +16,7 @@ import org.springframework.web.server.ResponseStatusException;
 import java.security.Principal;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.stream.Collectors;
 
 @Controller
 public class CustomerVehicleModelController {
@@ -56,7 +57,11 @@ public class CustomerVehicleModelController {
 
         model.addAttribute("email", principal.getName());
         model.addAttribute("vehicleModel", vehicleModel);
-        model.addAttribute("vehicles", vehicleService.findByModelId(id));
+        var vehicles = vehicleService.findByModelId(id);
+        model.addAttribute("vehicles", vehicles);
+        model.addAttribute("readyByStation", vehicles.stream()
+                .filter(vehicle -> "AVAILABLE".equalsIgnoreCase(vehicle.getVehicleStatus()))
+                .collect(Collectors.groupingBy(vehicle -> vehicle.getStation().getStationId(), Collectors.counting())));
         model.addAttribute("dailyRate", rentalQuoteService.displayDailyRates(today).get(id));
         model.addAttribute("stations", searchService.bookingStations(id));
 

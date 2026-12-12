@@ -32,13 +32,20 @@
                 <div class="spec"><span>Hãng xe</span><strong th:text="${vehicleModel.brand}"></strong></div>
                 <div class="spec"><span>Loại xe</span><strong th:text="${vehicleModel.category.categoryName}"></strong></div>
                 <div class="spec"><span>Số chỗ</span><strong th:text="|${vehicleModel.seatCount} chỗ|"></strong></div>
-                <div class="spec"><span>Số xe tại trạm</span><strong th:text="|${#lists.size(vehicles)} xe|"></strong></div>
+                <div class="spec"><span>Tổng số xe</span><strong th:text="|${#lists.size(vehicles)} xe|"></strong></div>
             </div>
             <p class="detail-desc" th:if="${!#strings.isEmpty(vehicleModel.description)}" th:text="${vehicleModel.description}"></p>
 
             <section id="vehicle-list" class="card card-pad detail-vehicles" aria-labelledby="model-vehicles-title" data-item-label="xe">
                 <h2 id="model-vehicles-title">Xe đang có tại các trạm</h2>
                 <p class="muted small">Trạng thái hiện tại. Chọn lịch bên phải để kiểm tra xe trống đúng thời gian bạn cần.</p>
+
+                <ul class="station-stock" aria-label="Số xe sẵn sàng theo trạm" th:unless="${#lists.isEmpty(stations)}">
+                    <li th:each="station : ${stations}" th:with="ready=${readyByStation[station.stationId] ?: 0}">
+                        <span th:text="${station.stationName}"></span>
+                        <strong th:classappend="${ready == 0} ? 'is-empty'" th:text="${ready > 0 ? 'Còn ' + ready + ' xe sẵn sàng' : 'Hiện chưa có xe sẵn sàng'}"></strong>
+                    </li>
+                </ul>
 
                 <div class="chips ev-vehicle-filters" role="group" aria-label="Lọc xe theo trạng thái" hidden th:if="${!#lists.isEmpty(vehicles)}">
                     <button class="chip ev-filter is-active" type="button" data-vehicle-category="" aria-pressed="true" aria-controls="model-vehicles">Tất cả</button>
@@ -91,7 +98,7 @@
                     <label for="stationId">Trạm nhận và trả xe</label>
                     <select class="input" id="stationId" name="stationId" required>
                         <option value="">Chọn trạm</option>
-                        <option th:each="station : ${stations}" th:value="${station.stationId}" th:text="${station.stationName}"></option>
+                        <option th:each="station : ${stations}" th:value="${station.stationId}" th:text="|${station.stationName} (${readyByStation[station.stationId] ?: 0} xe sẵn sàng)|"></option>
                     </select>
                 </div>
                 <div class="field">

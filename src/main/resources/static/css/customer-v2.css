@@ -593,3 +593,11 @@ body::after  { width: 460px; height: 460px; bottom: -160px; right: -100px; backg
 .cancel-warning { margin-top: 14px; padding: 14px 16px; border: 2px solid var(--red); border-radius: 10px; background: var(--red-soft); text-align: left; }
 .cancel-warning > strong { color: var(--red); font-size: 1.05rem; }
 .cancel-warning ul { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 6px; }
+
+/* ---------- Số xe còn theo trạm ---------- */
+.stock-left { margin: 10px 0 0; }
+.station-stock { list-style: none; margin: 14px 0; padding: 4px 16px; border-radius: 10px; background: var(--accent-soft); }
+.station-stock li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; padding: 10px 0; }
+.station-stock li + li { border-top: 1px solid var(--line); }
+.station-stock strong { color: var(--accent); }
+.station-stock strong.is-empty { color: var(--muted); font-weight: 500; }

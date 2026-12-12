@@ -86,11 +86,39 @@ class CustomerVehicleModelControllerTests {
                 .andExpect(content().string(containsString("action=\"/vehicles\"")))
                 .andExpect(content().string(containsString("name=\"bookModelId\" value=\"4\"")))
                 .andExpect(content().string(containsString("name=\"checkAvailability\" value=\"true\"")))
-                .andExpect(content().string(containsString("<option value=\"2\">Trạm Quận 7</option>")))
+                .andExpect(content().string(containsString("<option value=\"2\">Trạm Quận 7 (0 xe sẵn sàng)</option>")))
                 .andExpect(content().string(containsString("data-category-id=\"RENTED\"")))
                 .andExpect(content().string(containsString("badge-blue\">Đang cho thuê")))
                 .andExpect(content().string(containsString("width:76%")))
                 .andExpect(content().string(not(containsString("disabled"))));
+    }
+
+    @Test
+    void countsOnlyReadyVehiclesPerStation() throws Exception {
+        var other = new Station();
+        other.setStationId(3);
+        other.setStationName("Trạm Thủ Đức");
+        when(vehicles.findByModelId(4)).thenReturn(List.of(
+                vehicle(station, "Available"), vehicle(station, "AVAILABLE"), vehicle(station, "Booked"),
+                vehicle(other, "Maintenance"), vehicle(other, "Rented")));
+        when(quotes.displayDailyRates(any())).thenReturn(Map.of(4, new BigDecimal("850000")));
+        when(search.bookingStations(4)).thenReturn(List.of(station, other));
+
+        mvc.perform(get("/models/4").principal(() -> "kh@test.vn"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Còn 2 xe sẵn sàng")))
+                .andExpect(content().string(containsString("Trạm Quận 7 (2 xe sẵn sàng)</option>")))
+                .andExpect(content().string(containsString("Hiện chưa có xe sẵn sàng")))
+                .andExpect(content().string(containsString("Trạm Thủ Đức (0 xe sẵn sàng)</option>")));
+    }
+
+    private static Vehicle vehicle(Station station, String status) {
+        var vehicle = new Vehicle();
+        vehicle.setLicensePlate("51K-000.01");
+        vehicle.setVehicleStatus(status);
+        vehicle.setBatteryLevel(new BigDecimal("80"));
+        vehicle.setStation(station);
+        return vehicle;
     }
 
     @Test

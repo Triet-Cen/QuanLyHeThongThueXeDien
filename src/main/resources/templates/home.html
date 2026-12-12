@@ -134,6 +134,7 @@
                     <span th:text="|${result.brand} · ${result.seatCount} chỗ|"></span>
                     <span th:text="|Trạm: ${result.stationName}|"></span>
                 </div>
+                <p class="stock-left"><span class="badge badge-green" th:text="|Còn ${result.modelVehiclesLeft} xe mẫu này tại trạm|"></span></p>
                 <div class="price" th:if="${result.priceError == null}">
                     <span th:text="|${result.rentalDays} ngày thuê|"></span>
                     <strong>[[${#numbers.formatDecimal(result.dailyRate, 1, 'POINT', 0, 'COMMA')}]]đ<span>/ngày</span></strong>

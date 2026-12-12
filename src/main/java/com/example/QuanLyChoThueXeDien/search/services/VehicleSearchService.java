@@ -94,6 +94,9 @@ public class VehicleSearchService {
                                 p -> p.getVehicleModel().getModelId()
                         ));
 
+        Map<Integer, Long> leftByModel = matched.stream()
+                .collect(Collectors.groupingBy(v -> v.getVehicleModel().getModelId(), Collectors.counting()));
+
         return matched.stream().map(vehicle -> {
             var vehicleModel = vehicle.getVehicleModel();
 
@@ -119,6 +122,7 @@ public class VehicleSearchService {
                     vehicleModel.getSeatCount(),
                     vehicleModel.getCategory().getCategoryName(),
                     vehicle.getStation().getStationName(),
+                    leftByModel.get(vehicleModel.getModelId()),
                     dailyRate,
                     days,
                     total,
