@@ -55,7 +55,7 @@ public class CustomerVehicleModelController {
 
         LocalDate today = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));
 
-        model.addAttribute("email", principal.getName());
+        model.addAttribute("email", principal == null ? null : principal.getName());
         model.addAttribute("vehicleModel", vehicleModel);
         var vehicles = vehicleService.findByModelId(id);
         model.addAttribute("vehicles", vehicles);

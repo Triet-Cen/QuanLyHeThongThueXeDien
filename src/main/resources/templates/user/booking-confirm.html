@@ -10,6 +10,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Xác nhận đặt xe | E-Vehicle Rental</title>
     <link rel="stylesheet" th:href="@{/css/customer-v2.css}">
+    <script sec:authorize="isAuthenticated()" th:src="@{/js/session-timeout.js}" defer></script>
 </head>
 <body>
 <nav th:replace="~{home :: customer-navigation(null, false)}"></nav>

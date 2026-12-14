@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title th:text="|${vehicleModel.modelName} - E-Vehicle Rental|">Chi tiết mẫu xe</title>
     <link rel="stylesheet" th:href="@{/css/customer-v2.css}">
+    <script sec:authorize="isAuthenticated()" th:src="@{/js/session-timeout.js}" defer></script>
 </head>
 
 <body class="home-page ev-home ev-model-detail">
@@ -121,6 +122,7 @@
 </div>
 </main>
 <footer th:replace="~{home :: customer-footer(true)}"></footer>
+<th:block th:replace="~{home :: guest-login-dialog}"></th:block>
 <script th:src="@{/js/vehicle-search.js}" defer></script>
 <script th:src="@{/js/rental-picker.js}" defer></script>
 <script>

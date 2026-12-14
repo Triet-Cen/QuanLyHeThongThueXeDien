@@ -72,22 +72,10 @@ class BookingSecurityTests {
         mvc.perform(get("/bookings/confirm")).andExpect(status().is3xxRedirection()); verifyNoInteractions(service);
     }
 
-    @Test void guestCanChooseDatesForSelectedModelBeforeLogin() throws Exception {
-        var vehicleModel = mock(com.example.QuanLyChoThueXeDien.VehicleModel.entities.VehicleModel.class);
-        when(vehicleModel.getModelId()).thenReturn(4);
-        when(vehicleModel.getModelName()).thenReturn("VF 5");
-        var station = new com.example.QuanLyChoThueXeDien.station.entities.Station();
-        station.setStationId(2);
-        station.setStationName("Trạm A");
-        when(search.findBookableModel(4)).thenReturn(java.util.Optional.of(vehicleModel));
-        when(search.bookingStations(4)).thenReturn(java.util.List.of(station));
-        mvc.perform(get("/vehicles").param("bookModelId","4"))
-            .andExpect(status().isOk())
-            .andExpect(content().string(org.hamcrest.Matchers.containsString("Đặt VF 5")))
-            .andExpect(content().string(org.hamcrest.Matchers.containsString("Tiếp tục đặt xe")))
-            .andExpect(content().string(org.hamcrest.Matchers.containsString("name=\"startAt\"")))
-            .andExpect(content().string(org.hamcrest.Matchers.containsString("name=\"endAt\"")))
-            .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("search-errors"))));
+    @Test void guestMustLoginBeforeSearchOrBooking() throws Exception {
+        mvc.perform(get("/vehicles").param("bookModelId","4")).andExpect(status().is3xxRedirection());
+        mvc.perform(get("/vehicles").param("stationId","1")).andExpect(status().is3xxRedirection());
+        verifyNoInteractions(search);
     }
     @Test void anonymousIpnReachesHandlerWhileReturnRequiresLogin() throws Exception {
         when(payments.handleIpn(anyMap())).thenReturn("97");
@@ -167,7 +155,7 @@ class BookingSecurityTests {
     @Test void invalidSearchKeepsChosenScheduleWithoutSeconds() throws Exception {
         when(search.options()).thenReturn(new com.example.QuanLyChoThueXeDien.search.dtos.SearchOptions(java.util.List.of(),java.util.List.of(),java.util.List.of()));
         when(search.search(any())).thenThrow(new IllegalArgumentException("Giờ trả xe phải sau giờ nhận xe."));
-        mvc.perform(get("/vehicles").param("stationId","1").param("startAt","2030-01-06T10:05").param("endAt","2030-01-05T09:30"))
+        mvc.perform(get("/vehicles").param("stationId","1").param("startAt","2030-01-06T10:05").param("endAt","2030-01-05T09:30").with(user("a").roles("CUSTOMER")))
             .andExpect(status().isOk())
             .andExpect(content().string(org.hamcrest.Matchers.containsString("Giờ trả xe phải sau giờ nhận xe.")))
             .andExpect(content().string(org.hamcrest.Matchers.containsString("name=\"startAt\" value=\"2030-01-06T10:05\"")))
@@ -179,7 +167,7 @@ class BookingSecurityTests {
         when(search.search(any())).thenReturn(java.util.List.of(
             new com.example.QuanLyChoThueXeDien.search.dtos.VehicleSearchCard(15,"51K-920.03","BYD ATTO 3",null,"BYD",5,"EV","Trạm A",2,BigDecimal.TEN,1,BigDecimal.TEN,null),
             new com.example.QuanLyChoThueXeDien.search.dtos.VehicleSearchCard(16,"51K-920.04","BYD ATTO 3",null,"BYD",5,"EV","Trạm A",2,BigDecimal.TEN,1,BigDecimal.TEN,null)));
-        mvc.perform(get("/vehicles").param("stationId","1").param("startAt","2030-01-05T10:00:00").param("endAt","2030-01-06T10:00:00"))
+        mvc.perform(get("/vehicles").param("stationId","1").param("startAt","2030-01-05T10:00:00").param("endAt","2030-01-06T10:00:00").with(user("a").roles("CUSTOMER")))
             .andExpect(status().isOk())
             .andExpect(content().string(org.hamcrest.Matchers.containsString("XE15")))
             .andExpect(content().string(org.hamcrest.Matchers.containsString("Còn 2 xe mẫu này tại trạm")))

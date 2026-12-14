@@ -80,9 +80,10 @@ class CustomerVehicleModelControllerTests {
         when(quotes.displayDailyRates(any())).thenReturn(Map.of(4, new BigDecimal("850000")));
         when(search.bookingStations(4)).thenReturn(List.of(station));
 
-        mvc.perform(get("/models/4").principal(() -> "kh@test.vn"))
+        mvc.perform(get("/models/4"))
                 .andExpect(status().isOk())
                 .andExpect(content().string(containsString("850.000đ")))
+                .andExpect(content().string(containsString("Tiếp tục xem xe")))
                 .andExpect(content().string(containsString("action=\"/vehicles\"")))
                 .andExpect(content().string(containsString("name=\"bookModelId\" value=\"4\"")))
                 .andExpect(content().string(containsString("name=\"checkAvailability\" value=\"true\"")))

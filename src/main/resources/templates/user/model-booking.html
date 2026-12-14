@@ -7,6 +7,7 @@
     <link rel="stylesheet" th:href="@{/css/customer-v2.css}">
     <link rel="stylesheet" th:href="@{/css/customer.css}">
     <link rel="stylesheet" th:href="@{/css/home.css}">
+    <script sec:authorize="isAuthenticated()" th:src="@{/js/session-timeout.js}" defer></script>
 </head>
 <body class="customer-page home-page">
 <nav class="customer-navbar">

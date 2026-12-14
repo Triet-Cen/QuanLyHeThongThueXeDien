@@ -235,10 +235,45 @@
             </div>
         </div>
     </article>
+
+    <th:block th:fragment="guest-login-dialog" sec:authorize="isAnonymous()">
+        <dialog class="modal card" id="guest-login-dialog" aria-labelledby="guest-login-title">
+            <div class="modal-icon" aria-hidden="true">!</div>
+            <h2 id="guest-login-title">Đăng nhập để đặt xe</h2>
+            <p class="muted">Bạn cần đăng nhập để chọn trạm và lịch thuê xe. Bạn vẫn có thể tiếp tục xem các mẫu xe.</p>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-outline" data-close>Tiếp tục xem xe</button>
+                <a class="btn btn-primary" th:href="@{/login}" autofocus>Đăng nhập để đặt xe</a>
+            </div>
+        </dialog>
+        <script>
+        (() => {
+            const dialog = document.getElementById("guest-login-dialog");
+            // Bắt ở pha capture để chặn trước các handler của bộ chọn lịch (.rp).
+            const targets = "form [name=stationId], form .rp, form[action*='/vehicles'] [type=submit], a[href*='bookModelId']";
+            const guard = event => {
+                const blocked = event.type === "submit"
+                    ? event.target.matches("form[action*='/vehicles']")
+                    : event.target.closest?.(targets);
+                if (!blocked) return;
+                if (event.type === "keydown" && ["Tab", "Shift"].includes(event.key)) return;
+                event.preventDefault();
+                event.stopPropagation();
+                if (!dialog.open) dialog.showModal();
+            };
+            ["pointerdown", "click", "keydown", "submit"].forEach(type => document.addEventListener(type, guard, true));
+            dialog.addEventListener("click", event => {
+                if (event.target === dialog || event.target.closest("[data-close]")) dialog.close();
+            });
+        })();
+        </script>
+    </th:block>
 </th:block>
 
 <script th:src="@{/js/vehicle-search.js}" defer></script>
 <script th:src="@{/js/rental-picker.js}" defer></script>
 <script th:src="@{/js/home-slider.js}" defer></script>
+<script sec:authorize="isAuthenticated()" th:src="@{/js/session-timeout.js}" defer></script>
+<th:block th:replace="~{:: guest-login-dialog}"></th:block>
 </body>
 </html>

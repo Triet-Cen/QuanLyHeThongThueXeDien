@@ -35,6 +35,7 @@
             defer
             th:src="@{/js/staff-return.js}">
     </script>
+    <script sec:authorize="isAuthenticated()" th:src="@{/js/session-timeout.js}" defer></script>
 </head>
 
 <body class="admin-body staff-page">

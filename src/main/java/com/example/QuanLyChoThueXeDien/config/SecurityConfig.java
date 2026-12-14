@@ -40,8 +40,7 @@ public class SecurityConfig {
                                 "/js/**",
                                 "/images/**",
                                 "/video/**",
-                                "/home",
-                                "/vehicles"
+                                "/home"
                         ).permitAll()
                         .requestMatchers(HttpMethod.GET, "/payments/vnpay/ipn").permitAll()
                         .requestMatchers("/admin","/admin/**").hasRole("ADMIN")
@@ -49,7 +48,7 @@ public class SecurityConfig {
                         .requestMatchers("/bookings", "/bookings/**")
                         .hasRole("CUSTOMER")
                         .requestMatchers("/profile", "/profile/**").hasRole("CUSTOMER")
-                        .requestMatchers("/models", "/models/**").hasRole("CUSTOMER")
+                        .requestMatchers("/models", "/models/**").permitAll()
                         .anyRequest().authenticated()
                 )
                 .formLogin(form -> form
