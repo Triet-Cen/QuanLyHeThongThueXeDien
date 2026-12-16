@@ -8,6 +8,9 @@ import com.example.QuanLyChoThueXeDien.license.entities.DrivingLicense;
 import com.example.QuanLyChoThueXeDien.license.entities.LicenseVerifier;
 import com.example.QuanLyChoThueXeDien.license.repositories.DrivingLicenseRepository;
 import com.example.QuanLyChoThueXeDien.license.repositories.LicenseVerifierRepository;
+import com.example.QuanLyChoThueXeDien.license.dtos.DrivingLicenseForm;
+import com.example.QuanLyChoThueXeDien.license.services.DrivingLicenseService;
+import com.example.QuanLyChoThueXeDien.rental.entities.RentalHistory;
 import com.example.QuanLyChoThueXeDien.payment.repositories.PaymentRepository;
 import com.example.QuanLyChoThueXeDien.rental.dtos.HandoverForm;
 import com.example.QuanLyChoThueXeDien.rental.entities.HandoverReport;
@@ -53,9 +56,11 @@ class StaffPickupHandoverTests {
     private final LicenseVerifierRepository staffProfiles = mock(LicenseVerifierRepository.class);
     private final ExtraFeeRepository incidents = mock(ExtraFeeRepository.class);
     private final MaintenanceNotificationService maintenanceNotifications = mock(MaintenanceNotificationService.class);
+    private final DrivingLicenseService licenseService = mock(DrivingLicenseService.class);
+    private final DrivingLicense license = new DrivingLicense();
     private final StaffPickupService service = new StaffPickupService(rentals, vehicles, accounts, licenses,
             payments, clock, em, images, staffProfiles, maintenances,
-            new VehicleStatusService(maintenances, rentals), incidents, maintenanceNotifications);
+            new VehicleStatusService(maintenances, rentals), incidents, maintenanceNotifications, licenseService);
     private final TestTransactions transactions = new TestTransactions();
     private final Rental rental = new Rental();
     private final HandoverForm form = new HandoverForm();
@@ -88,7 +93,7 @@ class StaffPickupHandoverTests {
         rental.setStatus("BOOKED");
         rental.setStartAt(now.minusMinutes(5));
         rental.setEndAt(now.plusDays(1));
-        var license = new DrivingLicense();
+
         license.setLicenseClass("B");
         license.setVerificationStatus(DrivingLicense.VERIFIED);
         license.setExpiryDate(now.plusYears(1).toLocalDate());
@@ -140,6 +145,56 @@ class StaffPickupHandoverTests {
         assertThrows(IllegalArgumentException.class, () -> service.reportVehicleFailure("staff", 123, "  ", "HIGH"));
         assertThrows(IllegalArgumentException.class, () -> service.reportVehicleFailure("staff", 123, "Phanh kêu", "X"));
         verifyNoInteractions(incidents);
+    }
+
+    // ==================== GPLX tại trạm ====================
+
+    @Test void confirmIsBlockedOnServerWhenLicenseNotVerified() {
+        license.setVerificationStatus(DrivingLicense.UNVERIFIED);
+        var error = assertThrows(IllegalArgumentException.class, this::confirm);
+        assertTrue(error.getMessage().contains("chưa được xác minh"));
+        when(licenses.findByCustomer_Account_Email("customer")).thenReturn(Optional.empty());
+        assertThrows(IllegalArgumentException.class, this::confirm);
+        assertEquals("BOOKED", rental.getStatus());
+    }
+
+    @Test void verifyLicenseDelegatesAndRecordsHistory() {
+        license.setVerificationStatus(DrivingLicense.UNVERIFIED);
+        var licenseForm = new DrivingLicenseForm();
+        service.verifyLicense("staff", 123, licenseForm);
+        verify(licenseService).verifyAtStation("staff", rental.getCustomer(), license, licenseForm, rental.getEndAt().toLocalDate());
+        var history = ArgumentCaptor.forClass(RentalHistory.class);
+        verify(em).persist(history.capture());
+        assertEquals("STAFF_LICENSE_VERIFIED", org.springframework.test.util.ReflectionTestUtils.getField(history.getValue(), "reason"));
+        assertEquals("BOOKED", rental.getStatus());
+    }
+
+    @Test void alreadyVerifiedLicenseNeedsNoStationCheck() {
+        assertThrows(IllegalArgumentException.class, () -> service.verifyLicense("staff", 123, new DrivingLicenseForm()));
+        assertThrows(IllegalArgumentException.class, () -> service.rejectForLicense("staff", 123, "MISMATCH", null));
+        verifyNoInteractions(licenseService);
+        assertEquals("BOOKED", rental.getStatus());
+    }
+
+    @Test void rejectForLicenseCancelsWithoutRefundAndFreesVehicle() {
+        license.setVerificationStatus(DrivingLicense.UNVERIFIED);
+        service.rejectForLicense("staff", 123, "MISMATCH", " Ảnh khác người ");
+        assertEquals("CANCELLED", rental.getStatus());
+        assertEquals("Available", rental.getVehicle().getVehicleStatus());
+        assertEquals(DrivingLicense.REJECTED, license.getVerificationStatus());
+        var history = ArgumentCaptor.forClass(Object.class);
+        verify(em, times(2)).persist(history.capture());
+        assertTrue(history.getAllValues().stream().filter(RentalHistory.class::isInstance).map(RentalHistory.class::cast)
+                .anyMatch(h -> org.springframework.test.util.ReflectionTestUtils.getField(h, "reason").equals("STAFF_REJECTED_LICENSE – GPLX không khớp hồ sơ – Ảnh khác người")));
+    }
+
+    @Test void noLicenseReasonKeepsLicenseStatusAndUnknownReasonIsRejected() {
+        license.setVerificationStatus(DrivingLicense.UNVERIFIED);
+        assertThrows(IllegalArgumentException.class, () -> service.rejectForLicense("staff", 123, "OTHER", null));
+        assertEquals("BOOKED", rental.getStatus());
+        service.rejectForLicense("staff", 123, "NO_LICENSE", null);
+        assertEquals("CANCELLED", rental.getStatus());
+        assertEquals(DrivingLicense.UNVERIFIED, license.getVerificationStatus());
     }
 
     private void confirm() {

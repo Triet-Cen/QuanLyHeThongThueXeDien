@@ -116,8 +116,8 @@ class BookingSecurityTests {
     @Test void confirmationShowsWeekdayAndAppliedCoupon() throws Exception {
         BookingForm form = selection(); form.setCouponCode("CHAOXANH"); MockHttpSession session = new MockHttpSession();
         BookingSession.saveSelection(session, form);
-        when(service.quote(eq("a"), any())).thenReturn(new BookingQuote(form,"51A-000.01","Xe X",null,null,"Trạm A",1,
-            new BigDecimal("120000"),new BigDecimal("10.00"),RentalQuoteService.amounts(new BigDecimal("120000"),1,BigDecimal.TEN),null,LocalDateTime.now()));
+        when(service.quote(eq("a"), any())).thenReturn(new BookingQuote(form,"51A-000.01","Xe X",null,null,"Trạm A",day(form),
+            new BigDecimal("120000"),new BigDecimal("10.00"),RentalQuoteService.amounts(new BigDecimal("120000"),24,BigDecimal.TEN),null,false,LocalDateTime.now()));
         mvc.perform(get("/bookings/confirm").session(session).with(user("a").roles("CUSTOMER")))
             .andExpect(status().isOk())
             .andExpect(content().string(org.hamcrest.Matchers.containsString("Thứ Tư, 02/01/2030 · 08:00")))
@@ -130,11 +130,11 @@ class BookingSecurityTests {
     @Test void ineligibleCustomerSeesReasonButCannotSubmit() throws Exception {
         BookingForm form = selection(); MockHttpSession session = new MockHttpSession();
         BookingSession.saveSelection(session, form); BookingQuote ok = quote(form);
-        when(service.quote(eq("a"), any())).thenReturn(new BookingQuote(form,ok.licensePlate(),ok.modelName(),null,null,ok.stationName(),1,
-            ok.dailyRate(),BigDecimal.ZERO,ok.amounts(),"GPLX chưa được xác minh.",LocalDateTime.now()));
+        when(service.quote(eq("a"), any())).thenReturn(new BookingQuote(form,ok.licensePlate(),ok.modelName(),null,null,ok.stationName(),day(form),
+            ok.dailyRate(),BigDecimal.ZERO,ok.amounts(),"Vui lòng bổ sung số điện thoại trong hồ sơ.",false,LocalDateTime.now()));
         mvc.perform(get("/bookings/confirm").session(session).with(user("a").roles("CUSTOMER")))
             .andExpect(status().isOk())
-            .andExpect(content().string(org.hamcrest.Matchers.containsString("GPLX chưa được xác minh.")))
+            .andExpect(content().string(org.hamcrest.Matchers.containsString("Vui lòng bổ sung số điện thoại trong hồ sơ.")))
             .andExpect(content().string(org.hamcrest.Matchers.containsString("href=\"/profile/license\"")))
             .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("quoteToken"))))
             .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("booking-form"))));
@@ -165,8 +165,8 @@ class BookingSecurityTests {
     @Test void searchDistinguishesTwoVehiclesOfTheSameModelByPlate() throws Exception {
         when(search.options()).thenReturn(new com.example.QuanLyChoThueXeDien.search.dtos.SearchOptions(java.util.List.of(),java.util.List.of(),java.util.List.of()));
         when(search.search(any())).thenReturn(java.util.List.of(
-            new com.example.QuanLyChoThueXeDien.search.dtos.VehicleSearchCard(15,"51K-920.03","BYD ATTO 3",null,"BYD",5,"EV","Trạm A",2,BigDecimal.TEN,1,BigDecimal.TEN,null),
-            new com.example.QuanLyChoThueXeDien.search.dtos.VehicleSearchCard(16,"51K-920.04","BYD ATTO 3",null,"BYD",5,"EV","Trạm A",2,BigDecimal.TEN,1,BigDecimal.TEN,null)));
+            new com.example.QuanLyChoThueXeDien.search.dtos.VehicleSearchCard(15,"51K-920.03","BYD ATTO 3",null,"BYD",5,"EV","Trạm A",2,BigDecimal.TEN,day(selection()),BigDecimal.TEN,null),
+            new com.example.QuanLyChoThueXeDien.search.dtos.VehicleSearchCard(16,"51K-920.04","BYD ATTO 3",null,"BYD",5,"EV","Trạm A",2,BigDecimal.TEN,day(selection()),BigDecimal.TEN,null)));
         mvc.perform(get("/vehicles").param("stationId","1").param("startAt","2030-01-05T10:00:00").param("endAt","2030-01-06T10:00:00").with(user("a").roles("CUSTOMER")))
             .andExpect(status().isOk())
             .andExpect(content().string(org.hamcrest.Matchers.containsString("XE15")))
@@ -197,7 +197,7 @@ class BookingSecurityTests {
         var station = new com.example.QuanLyChoThueXeDien.station.entities.Station(); station.setStationName("Trạm A");
         r.setVehicle(vehicle); r.setPickupStation(station); r.setRentalId(8); r.setStatus("PENDING_PAYMENT");
         r.setStartAt(LocalDateTime.now().plusDays(1)); r.setEndAt(r.getStartAt().plusDays(1));
-        r.setHoldExpiresAt(LocalDateTime.now().plusMinutes(15)); r.setRentalDays(1);
+        r.setHoldExpiresAt(LocalDateTime.now().plusMinutes(15)); r.setRentalDays(1); r.setExtraHours(0);
         r.setDailyRate(BigDecimal.TEN); r.setRentalAmount(BigDecimal.TEN); r.setDiscountAmount(BigDecimal.ZERO); r.setTotalAmount(BigDecimal.TEN);
         when(service.view("a",8)).thenReturn(r); when(service.own("a")).thenReturn(java.util.List.of(r));
         mvc.perform(get("/bookings/8").with(user("a").roles("CUSTOMER"))).andExpect(status().isOk())
@@ -319,12 +319,13 @@ class BookingSecurityTests {
             .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("Nhớ mang GPLX bản gốc"))))
             .andExpect(content().string(org.hamcrest.Matchers.containsString("Vui lòng liên hệ cửa hàng")));
     }
+    private static RentalQuoteService.RentalDuration day(BookingForm f) { return RentalQuoteService.rentalDuration(f.getStartAt(), f.getEndAt()); }
     private BookingForm selection() {
         BookingForm f = new BookingForm(); f.setStationId(1); f.setVehicleId(1);
         f.setStartAt(LocalDateTime.of(2030,1,2,8,0)); f.setEndAt(f.getStartAt().plusDays(1)); return f;
     }
     private BookingQuote quote(BookingForm f) {
-        return new BookingQuote(f,"51A-000.01","Xe X",null,null,"Trạm A",1,new BigDecimal("120000"),BigDecimal.ZERO,
-            RentalQuoteService.amounts(new BigDecimal("120000"),1,BigDecimal.ZERO),null,LocalDateTime.now());
+        return new BookingQuote(f,"51A-000.01","Xe X",null,null,"Trạm A",day(f),new BigDecimal("120000"),BigDecimal.ZERO,
+            RentalQuoteService.amounts(new BigDecimal("120000"),24,BigDecimal.ZERO),null,false,LocalDateTime.now());
     }
 }

@@ -2,6 +2,7 @@ package com.example.QuanLyChoThueXeDien.rental.controllers;
 
 import com.example.QuanLyChoThueXeDien.rental.services.StaffPickupService;
 import com.example.QuanLyChoThueXeDien.rental.dtos.HandoverForm;
+import com.example.QuanLyChoThueXeDien.license.dtos.DrivingLicenseForm;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -49,6 +50,7 @@ public class StaffPickupController {
         model.addAttribute("staffEmail", email);
         model.addAttribute("query", keyword);
         model.addAttribute("pickupDate", pickupDate);
+        model.addAttribute("licenseRejectReasons", StaffPickupService.LICENSE_REJECT_REASONS);
 
         // Danh sách ở bảng bên trái.
         model.addAttribute(
@@ -98,8 +100,12 @@ public class StaffPickupController {
             @RequestParam(name = "handoverImages", required = false) List<MultipartFile> handoverImages,
             @RequestParam(name = "failureDescription", defaultValue = "") String failureDescription,
             @RequestParam(name = "failureSeverity", defaultValue = "") String failureSeverity,
+            @RequestParam(name = "licenseRejectReason", defaultValue = "") String licenseRejectReason,
+            @RequestParam(name = "licenseRejectNote", defaultValue = "") String licenseRejectNote,
             @ModelAttribute HandoverForm handoverForm,
             BindingResult handoverErrors,
+            @ModelAttribute("licenseForm") DrivingLicenseForm licenseForm,
+            BindingResult licenseErrors,
             Principal principal,
             RedirectAttributes redirect
     ) {
@@ -140,6 +146,19 @@ public class StaffPickupController {
                             "successMessage",
                             "Đã ghi nhận sự cố, xe chuyển sang Bảo trì. Admin sẽ xử lý hủy đơn do doanh nghiệp."
                     );
+                }
+
+                case "verify-license" -> {
+                    if (licenseErrors.hasErrors()) {
+                        throw new IllegalArgumentException("Ngày cấp hoặc ngày hết hạn GPLX không hợp lệ.");
+                    }
+                    pickupService.verifyLicense(email, selectedId, licenseForm);
+                    redirect.addFlashAttribute("successMessage", "Đã xác minh GPLX tại trạm. Có thể giao xe.");
+                }
+
+                case "reject-license" -> {
+                    pickupService.rejectForLicense(email, selectedId, licenseRejectReason, licenseRejectNote);
+                    redirect.addFlashAttribute("successMessage", "Đã từ chối giao xe do GPLX. Đơn đã hủy, không hoàn tiền.");
                 }
 
                 default -> throw new IllegalArgumentException(

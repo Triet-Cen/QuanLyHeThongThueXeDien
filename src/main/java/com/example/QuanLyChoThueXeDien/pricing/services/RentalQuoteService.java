@@ -35,17 +35,25 @@ public class RentalQuoteService {
         return rate;
     }
 
-    public static long rentalDays(LocalDateTime start, LocalDateTime end) {
-        Duration duration = Duration.between(start, end);
-        if (duration.isNegative() || duration.isZero()) throw new IllegalArgumentException("Giờ trả phải sau giờ nhận.");
-        long days = duration.toDays();
-        return duration.minusDays(days).isZero() ? days : days + 1;
+    public static final long MIN_RENTAL_HOURS = 6;
+
+    public static RentalDuration rentalDuration(LocalDateTime start, LocalDateTime end) {
+        Duration actual = Duration.between(start, end);
+        if (actual.isNegative() || actual.isZero()) throw new IllegalArgumentException("Giờ trả phải sau giờ nhận.");
+        if (actual.compareTo(Duration.ofHours(MIN_RENTAL_HOURS)) < 0)
+            throw new IllegalArgumentException("Thời gian thuê tối thiểu là " + MIN_RENTAL_HOURS + " giờ.");
+        long hours = actual.toHours();
+        boolean roundedUp = !actual.minusHours(hours).isZero();
+        if (roundedUp) hours++;
+        return new RentalDuration(hours / 24, hours % 24, hours, roundedUp, actual);
     }
 
-    public static Amounts amounts(BigDecimal rate, long days, BigDecimal percent) {
+    public record RentalDuration(long days, long extraHours, long totalHours, boolean roundedUp, Duration actual) {}
+
+    public static Amounts amounts(BigDecimal rate, long totalHours, BigDecimal percent) {
         if (percent.signum() < 0 || percent.compareTo(BigDecimal.valueOf(100)) > 0)
             throw new IllegalArgumentException("Tỷ lệ mã giảm phải từ 0 đến 100%.");
-        BigDecimal gross = rate.multiply(BigDecimal.valueOf(days)).setScale(0, RoundingMode.HALF_UP);
+        BigDecimal gross = rate.multiply(BigDecimal.valueOf(totalHours)).divide(BigDecimal.valueOf(24), 0, RoundingMode.HALF_UP);
         BigDecimal discount = gross.multiply(percent).divide(BigDecimal.valueOf(100), 0, RoundingMode.HALF_UP);
         return new Amounts(gross, discount, gross.subtract(discount));
     }

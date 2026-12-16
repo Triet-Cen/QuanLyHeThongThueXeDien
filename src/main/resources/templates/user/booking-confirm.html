@@ -36,6 +36,8 @@
                     <a class="btn btn-outline btn-sm" th:href="@{/profile}">Cập nhật hồ sơ</a>
                 </div>
             </div>
+            <p class="notice notice-warning" th:if="${quote != null and quote.eligibilityError == null and quote.licenseCheckAtStation}">
+                Bạn cần mang GPLX hạng B bản gốc đến trạm để nhân viên xác minh trước khi nhận xe.</p>
 
             <div class="card card-pad" th:if="${quote != null}">
                 <div th:replace="~{user/fragment/booking-parts :: car(${quote.modelName}, ${quote.imageUrl}, ${quote.description}, ${bookingForm.vehicleId}, ${quote.licensePlate})}"></div>
@@ -43,7 +45,8 @@
 
             <div class="card card-pad" th:if="${quote != null}">
                 <div class="xn-sec-head"><h3>Lịch thuê</h3><a class="small" th:href="${backUrl}">Đổi lịch</a></div>
-                <div th:replace="~{user/fragment/booking-parts :: schedule(${bookingForm.startAt}, ${bookingForm.endAt}, ${quote.stationName}, ${quote.days})}"></div>
+                <div th:replace="~{user/fragment/booking-parts :: schedule(${bookingForm.startAt}, ${bookingForm.endAt}, ${quote.stationName}, ${quote.duration.days}, ${quote.duration.extraHours})}"></div>
+                <p th:replace="~{user/fragment/booking-parts :: roundingNote(${quote.duration})}"></p>
             </div>
 
             <form th:action="@{/bookings/quote}" method="post" th:object="${bookingForm}">
@@ -82,7 +85,7 @@
             <h3>Chi phí</h3>
             <div class="rows">
                 <div class="row"><span>Đơn giá</span><span th:text="|${#numbers.formatDecimal(quote.dailyRate, 1, 'POINT', 0, 'COMMA')}đ/ngày|"></span></div>
-                <div class="row"><span>Số ngày</span><span th:text="|${quote.days} ngày|"></span></div>
+                <div class="row"><span>Thời gian tính thuê</span><span th:insert="~{user/fragment/booking-parts :: duration(${quote.duration.days}, ${quote.duration.extraHours})}"></span></div>
                 <div class="row"><span>Tiền thuê</span><span th:text="|${#numbers.formatDecimal(quote.amounts.rentalAmount, 1, 'POINT', 0, 'COMMA')}đ|"></span></div>
                 <div class="row"><span>Giảm giá</span><span th:text="|${quote.amounts.discountAmount.signum() > 0 ? '−' : ''}${#numbers.formatDecimal(quote.amounts.discountAmount, 1, 'POINT', 0, 'COMMA')}đ|"></span></div>
                 <div class="row total"><span>Tổng thanh toán</span><span th:text="${total}"></span></div>

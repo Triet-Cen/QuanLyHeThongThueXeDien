@@ -62,7 +62,7 @@
 
             <div class="card card-pad">
                 <div class="xn-sec-head"><h3>Lịch thuê</h3></div>
-                <div th:replace="~{user/fragment/booking-parts :: schedule(${rental.startAt}, ${rental.endAt}, ${rental.pickupStation.stationName}, ${rental.rentalDays})}"></div>
+                <div th:replace="~{user/fragment/booking-parts :: schedule(${rental.startAt}, ${rental.endAt}, ${rental.pickupStation.stationName}, ${rental.rentalDays}, ${rental.extraHours})}"></div>
             </div>
 
             <div class="card card-pad" th:if="${activeHold or booked}">
@@ -92,9 +92,6 @@
                 <button class="btn btn-danger-outline btn-block" type="submit">Hủy đơn</button>
                 <p class="cancel-hint">Đơn đã hủy <strong>không thể khôi phục</strong>.</p>
             </form>
-            <div class="xn-actions">
-                <a class="btn btn-text btn-block" th:href="@{/bookings/{id}(id=${rental.rentalId})}">Cập nhật trạng thái</a>
-            </div>
         </aside>
     </div>
 </div>

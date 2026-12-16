@@ -44,7 +44,8 @@ public class BookingService {
             .orElseThrow(() -> new IllegalArgumentException("Chưa có hồ sơ khách hàng. Vui lòng hoàn thiện hồ sơ."));
         DrivingLicense license = licenses.findByCustomer_Account_Email(email).orElse(null);
         Vehicle vehicle = findVehicle(form);
-        return calculate(form, vehicle, eligibility(customer, license, form.getEndAt()), false);
+        return calculate(form, vehicle, bookingEligibility(customer, license, form.getEndAt()),
+            pickupLicenseError(license, form.getEndAt()) != null, false);
     }
 
     @Transactional
@@ -61,10 +62,10 @@ public class BookingService {
         Vehicle vehicle = vehicles.findForUpdate(form.getVehicleId())
             .orElseThrow(() -> new IllegalArgumentException("Xe không còn tồn tại."));
         em.refresh(vehicle);
-        String eligibility = eligibility(customer, license, form.getEndAt());
+        String eligibility = bookingEligibility(customer, license, form.getEndAt());
         if (eligibility != null) throw new IllegalArgumentException(eligibility);
         // Customer -> license -> vehicle -> coupon -> existing rentals. All hold transitions use this order.
-        BookingQuote current = calculate(form, vehicle, null, true);
+        BookingQuote current = calculate(form, vehicle, null, accepted.licenseCheckAtStation(), true);
         if (!accepted.samePrice(current))
             throw new IllegalArgumentException("Giá hoặc mã giảm đã thay đổi. Vui lòng xem và xác nhận báo giá mới.");
         if (current.amounts().totalAmount().signum() == 0)
@@ -77,7 +78,7 @@ public class BookingService {
         Rental rental = new Rental();
         rental.setCustomer(customer); rental.setVehicle(vehicle); rental.setPickupStation(vehicle.getStation());
         rental.setStartAt(form.getStartAt()); rental.setEndAt(form.getEndAt());
-        rental.setRentalDays(Math.toIntExact(current.days())); rental.setDailyRate(current.dailyRate());
+        rental.setRentalDays(Math.toIntExact(current.duration().days())); rental.setExtraHours((int) current.duration().extraHours()); rental.setDailyRate(current.dailyRate());
         rental.setRentalAmount(current.amounts().rentalAmount()); rental.setDiscountAmount(current.amounts().discountAmount());
         rental.setTotalAmount(current.amounts().totalAmount()); rental.setCouponCode(normalizeCoupon(form.getCouponCode()));
 
@@ -240,7 +241,7 @@ public class BookingService {
         record(rental,"BOOKED",actor.getAccountId(),reason,now);
     }
 
-    private BookingQuote calculate(BookingForm form, Vehicle vehicle, String eligibility, boolean locked) {
+    private BookingQuote calculate(BookingForm form, Vehicle vehicle, String eligibility, boolean licenseCheckAtStation, boolean locked) {
         LocalDateTime now = clock.now();
         validateTime(form, now);
         if (locked) {
@@ -268,12 +269,12 @@ public class BookingService {
         }
         if (locked && !rentals.overdueRentals(vehicle.getVehicleId(), now).isEmpty())
             throw new IllegalArgumentException("Xe đang quá hạn trả và chưa hoàn tất. Vui lòng chọn xe khác hoặc liên hệ trạm.");
-        long days = RentalQuoteService.rentalDays(form.getStartAt(), form.getEndAt());
-        if (days > Integer.MAX_VALUE) throw new IllegalArgumentException("Khoảng thuê vượt khả năng xử lý.");
+        var duration = RentalQuoteService.rentalDuration(form.getStartAt(), form.getEndAt());
+        if (duration.days() > Integer.MAX_VALUE) throw new IllegalArgumentException("Khoảng thuê vượt khả năng xử lý.");
         BigDecimal rate = pricing.dailyRate(vehicle.getVehicleModel().getModelId(), form.getStartAt().toLocalDate());
-        var amounts = RentalQuoteService.amounts(rate, days, percent);
+        var amounts = RentalQuoteService.amounts(rate, duration.totalHours(), percent);
         return new BookingQuote(form.copy(), vehicle.getLicensePlate(), vehicle.getVehicleModel().getModelName(), vehicle.getVehicleModel().getImageUrl(),
-            vehicle.getVehicleModel().getDescription(), vehicle.getStation().getStationName(), days, rate, percent, amounts, eligibility, now);
+            vehicle.getVehicleModel().getDescription(), vehicle.getStation().getStationName(), duration, rate, percent, amounts, eligibility, licenseCheckAtStation, now);
     }
 
     private long activeCouponCount(String code, LocalDateTime now) { return rentals.countCouponHolds(code, now); }
@@ -297,6 +298,7 @@ public class BookingService {
             throw new IllegalArgumentException("Vui lòng chọn trạm và nhập đủ ngày giờ nhận, trả.");
         if (form.getStartAt().isBefore(now)) throw new IllegalArgumentException("Giờ nhận xe không được nằm trong quá khứ.");
         if (!form.getEndAt().isAfter(form.getStartAt())) throw new IllegalArgumentException("Giờ trả xe phải sau giờ nhận.");
+        RentalQuoteService.rentalDuration(form.getStartAt(), form.getEndAt()); // chặn thuê dưới 6 giờ
         if (!form.isScheduleWithinOpeningHours()) throw new IllegalArgumentException(RentalHours.MESSAGE);
         if (form.getStartAt().getNano() % 1000 != 0 || form.getEndAt().getNano() % 1000 != 0)
             throw new IllegalArgumentException("Độ chính xác thời gian không hợp lệ. Vui lòng chọn lại ngày giờ.");
@@ -314,14 +316,26 @@ public class BookingService {
             throw new IllegalArgumentException("Xe không phù hợp với trạm, loại, mẫu hoặc đang bảo trì.");
     }
 
-    public static String eligibility(CustomerProfile customer, DrivingLicense license, LocalDateTime end) {
+    // GPLX chưa xác minh vẫn đặt được, khách trình bản gốc tại trạm. Chỉ chặn khi biết chắc không giao được.
+    public static String bookingEligibility(CustomerProfile customer, DrivingLicense license, LocalDateTime end) {
         if (customer.getPhone() == null || customer.getPhone().isBlank()) return "Vui lòng bổ sung số điện thoại trong hồ sơ.";
-        if (license == null) return "Vui lòng khai GPLX và yêu cầu xác minh trước khi đặt xe.";
-        if (!"B".equals(license.getLicenseClass())) return "Cần GPLX hạng B để thuê xe.";
-        if (!DrivingLicense.VERIFIED.equals(license.getVerificationStatus())) return "GPLX chưa được xác minh. Vui lòng chờ hoặc liên hệ nhân viên xác minh.";
-        if (end == null || license.getExpiryDate() == null || license.getExpiryDate().isBefore(end.toLocalDate()))
-            return "GPLX phải còn hiệu lực đến hết thời gian thuê.";
+        if (license != null && DrivingLicense.VERIFIED.equals(license.getVerificationStatus()) && expiresBefore(license, end))
+            return "GPLX đã xác minh của bạn hết hạn trước ngày trả xe. Vui lòng cập nhật GPLX mới.";
         return null;
+    }
+
+    // Luật giao xe dùng chung cho phiếu nhận xe và server.
+    public static String pickupLicenseError(DrivingLicense license, LocalDateTime end) {
+        if (license == null) return "Khách chưa khai GPLX. Vui lòng kiểm tra GPLX bản gốc và xác minh trước khi giao xe.";
+        if (!"B".equals(license.getLicenseClass())) return "GPLX của khách không phải hạng B.";
+        if (!DrivingLicense.VERIFIED.equals(license.getVerificationStatus()))
+            return "GPLX của khách chưa được xác minh. Vui lòng kiểm tra GPLX bản gốc trước khi giao xe.";
+        if (expiresBefore(license, end)) return "GPLX của khách hết hạn trước ngày trả xe.";
+        return null;
+    }
+
+    private static boolean expiresBefore(DrivingLicense license, LocalDateTime end) {
+        return end == null || license.getExpiryDate() == null || license.getExpiryDate().isBefore(end.toLocalDate());
     }
 
     public static void validateCoupon(Coupon coupon, LocalDateTime now) {

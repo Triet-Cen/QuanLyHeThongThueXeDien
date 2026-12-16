@@ -31,10 +31,12 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 class BookingNavigationTests {
+    static final RentalQuoteService.RentalDuration DAY =
+        RentalQuoteService.rentalDuration(java.time.LocalDateTime.of(2030, 1, 2, 8, 0), java.time.LocalDateTime.of(2030, 1, 3, 8, 0));
     @Test void selectionRetainsExactCriteriaAcrossLogin() throws Exception {
         var search = mock(VehicleSearchService.class);
         when(search.options()).thenReturn(new SearchOptions(List.of(),List.of(),List.of()));
-        when(search.search(any())).thenReturn(List.of(new VehicleSearchCard(7,"51A-000.07","Xe X",null,"Brand",5,"EV","Trạm A",1,BigDecimal.TEN,1,BigDecimal.TEN,null)));
+        when(search.search(any())).thenReturn(List.of(new VehicleSearchCard(7,"51A-000.07","Xe X",null,"Brand",5,"EV","Trạm A",1,BigDecimal.TEN,DAY,BigDecimal.TEN,null)));
         var mvc = MockMvcBuilders.standaloneSetup(new VehicleSearchController(search)).build();
         var session = new MockHttpSession();
         mvc.perform(get("/vehicles").session(session).param("selectVehicleId","7").param("stationId","2")
@@ -65,8 +67,8 @@ class BookingNavigationTests {
         when(search.bookingStations(4)).thenReturn(List.of());
         when(search.search(argThat(form -> form.getModelId().equals(4) && form.getCategoryId() == null)))
                 .thenReturn(List.of(
-                        new VehicleSearchCard(6,"51A-000.06","Xe X",null,"Brand",5,"EV","Trạm A",2,null,1,null,"Chưa có giá"),
-                        new VehicleSearchCard(7,"51A-000.07","Xe X",null,"Brand",5,"EV","Trạm A",2,BigDecimal.TEN,1,BigDecimal.TEN,null)));
+                        new VehicleSearchCard(6,"51A-000.06","Xe X",null,"Brand",5,"EV","Trạm A",2,null,DAY,null,"Chưa có giá"),
+                        new VehicleSearchCard(7,"51A-000.07","Xe X",null,"Brand",5,"EV","Trạm A",2,BigDecimal.TEN,DAY,BigDecimal.TEN,null)));
         var mvc = MockMvcBuilders.standaloneSetup(new VehicleSearchController(search)).build();
         var session = new MockHttpSession();
 

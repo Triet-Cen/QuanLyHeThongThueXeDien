@@ -17,11 +17,6 @@
         <p>Khai báo GPLX hạng B để nhân viên kiểm tra và xác minh.</p>
     </div>
 
-    <div class="notice notice-info" th:if="${session.bookingSelection != null}">
-        <span>Bạn đang đặt xe dở.</span>
-        <a class="btn btn-primary btn-sm" th:href="@{/bookings/confirm}">Tiếp tục đặt xe</a>
-    </div>
-
     <div class="account-grid">
         <aside th:replace="~{user/fragment/account-menu :: accountMenu('license')}"></aside>
 
@@ -68,7 +63,8 @@
                             <div><dt>Ngày cấp</dt><dd th:text="${#temporals.format(license.issueDate, 'dd/MM/yyyy')}"></dd></div>
                             <div><dt>Ngày hết hạn</dt><dd th:text="${#temporals.format(license.expiryDate, 'dd/MM/yyyy')}"></dd></div>
                         </dl>
-                        <a class="license-image" th:href="@{/profile/license/image}" target="_blank" rel="noopener" title="Mở ảnh lớn">
+                        <p class="muted small" th:if="${license.imagePath == null}">Xác minh tại trạm, không lưu ảnh.</p>
+                        <a class="license-image" th:if="${license.imagePath != null}" th:href="@{/profile/license/image}" target="_blank" rel="noopener" title="Mở ảnh lớn">
                             <img th:src="@{/profile/license/image}" alt="Ảnh GPLX hiện hành">
                         </a>
                     </div>
@@ -109,7 +105,11 @@
                         <p class="upload-error" role="alert" hidden></p>
                         <small class="muted">Mỗi lần gửi cần chọn ảnh GPLX. Nếu có lỗi, vui lòng chọn lại ảnh.</small>
                     </div>
-                    <div class="full form-actions"><button class="btn btn-primary" type="submit">Gửi xác minh</button></div>
+                    <div class="full form-actions">
+                        <a class="btn btn-outline"  th:href="@{/bookings/confirm}">Tiếp tục đặt xe</a>
+                        <button class="btn btn-primary" type="submit">Gửi xác minh</button>
+                    </div>
+
                 </form>
             </section>
         </div>

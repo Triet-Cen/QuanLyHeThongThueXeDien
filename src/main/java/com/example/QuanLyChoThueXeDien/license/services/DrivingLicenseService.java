@@ -127,6 +127,8 @@ public class DrivingLicenseService {
                 && !(DrivingLicense.VERIFIED.equals(license.getVerificationStatus()) && DrivingLicense.REJECTED.equals(decision)))
             throw new IllegalArgumentException("Hồ sơ này đã được xử lý. Vui lòng tải lại trang.");
         boolean approved = DrivingLicense.VERIFIED.equals(decision);
+        if (approved && currentImage == null)
+            throw new IllegalArgumentException("Hồ sơ không có ảnh GPLX; chỉ xác minh được tại trạm khi khách trình bản gốc.");
         if (approved
                 && (!"B".equals(license.getLicenseClass()) || license.getExpiryDate().isBefore(today())))
             throw new IllegalArgumentException("GPLX không phải hạng B hoặc đã hết hạn; không thể duyệt.");
@@ -149,6 +151,44 @@ public class DrivingLicenseService {
                         : null
         );
         license.setVerifiedAt(LocalDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh")));
+    }
+
+
+    // Người gọi (phiếu nhận xe) đã khóa khách → GPLX theo thứ tự của luồng đặt xe.
+    @Transactional
+    public void verifyAtStation(String staffEmail, CustomerProfile customer, DrivingLicense current,
+                                DrivingLicenseForm form, LocalDate rentalEnd) {
+        Account reviewer = requireVerifier(staffEmail);
+        String number = form.getLicenseNumber() == null ? "" : form.getLicenseNumber().trim();
+        if (number.isEmpty() || number.length() > 100)
+            throw new IllegalArgumentException("Vui lòng nhập số GPLX (tối đa 100 ký tự).");
+        if (form.getIssueDate() == null || form.getExpiryDate() == null
+                || !form.getExpiryDate().isAfter(form.getIssueDate()))
+            throw new IllegalArgumentException("Ngày hết hạn phải sau ngày cấp.");
+        if (form.getExpiryDate().isBefore(rentalEnd))
+            throw new IllegalArgumentException("GPLX hết hạn trước ngày trả xe; không thể xác minh cho đơn này.");
+        repository.findByLicenseNumber(number).filter(other ->
+            current == null || !other.getLicenseId().equals(current.getLicenseId()))
+            .ifPresent(other -> { throw new IllegalArgumentException("Số GPLX đã được khách hàng khác sử dụng."); });
+
+        DrivingLicense license = current == null ? new DrivingLicense() : current;
+        boolean changed = current == null || !number.equals(current.getLicenseNumber())
+                || !form.getIssueDate().equals(current.getIssueDate()) || !form.getExpiryDate().equals(current.getExpiryDate());
+        // Ảnh khách tải lên không còn khớp số/ngày đã đối chiếu tại trạm thì bỏ, không lưu ảnh mới.
+        if (changed && license.getImagePath() != null) {
+            cleanUpAfterImageChange(license.getImagePath(), null);
+            license.setImagePath(null);
+        }
+        license.setCustomer(customer);
+        license.setLicenseNumber(number);
+        license.setLicenseClass("B");
+        license.setIssueDate(form.getIssueDate());
+        license.setExpiryDate(form.getExpiryDate());
+        license.setVerificationStatus(DrivingLicense.VERIFIED);
+        license.setReviewedBy(reviewer);
+        license.setVerifiedBy(verifiers.findByAccount_Email(staffEmail).orElse(null));
+        license.setVerifiedAt(LocalDateTime.now(ZoneId.of("Asia/Ho_Chi_Minh")));
+        repository.saveAndFlush(license);
     }
 
 
@@ -216,6 +256,7 @@ public class DrivingLicenseService {
 
     private ImageData image(DrivingLicense license) {
         String reference = license.getImagePath();
+        if (reference == null) throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         byte[] data = CloudinaryLicenseImages.isCloudReference(reference)
             ? cloudinary.read(reference) : images.read(reference);
         return new ImageData(data, reference.endsWith(".png") ? "image/png" : "image/jpeg");

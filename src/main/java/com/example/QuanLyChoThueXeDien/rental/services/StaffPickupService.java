@@ -7,6 +7,8 @@ import com.example.QuanLyChoThueXeDien.license.entities.DrivingLicense;
 import com.example.QuanLyChoThueXeDien.license.entities.LicenseVerifier;
 import com.example.QuanLyChoThueXeDien.license.repositories.DrivingLicenseRepository;
 import com.example.QuanLyChoThueXeDien.license.repositories.LicenseVerifierRepository;
+import com.example.QuanLyChoThueXeDien.license.dtos.DrivingLicenseForm;
+import com.example.QuanLyChoThueXeDien.license.services.DrivingLicenseService;
 import com.example.QuanLyChoThueXeDien.payment.repositories.PaymentRepository;
 import com.example.QuanLyChoThueXeDien.rental.dtos.PickupRentalDTO;
 import com.example.QuanLyChoThueXeDien.rental.dtos.HandoverForm;
@@ -36,7 +38,11 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Objects;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -55,6 +61,7 @@ public class StaffPickupService {
     private final VehicleStatusService vehicleStatuses;
     private final ExtraFeeRepository incidents;
     private final MaintenanceNotificationService maintenanceNotifications;
+    private final DrivingLicenseService licenseService;
 
     // danh sách đơn và lọc đơn
 
@@ -86,8 +93,12 @@ public class StaffPickupService {
                 keyword, searchedId, fromAt, toAt
         );
 
+        Map<Integer, DrivingLicense> licenseByCustomer = licenses.findForCustomers(
+                results.stream().map(r -> r.getCustomer().getCustomerId()).collect(Collectors.toSet())
+        ).stream().collect(Collectors.toMap(l -> l.getCustomer().getCustomerId(), l -> l));
+
         return results.stream()
-                .map(PickupRentalDTO::from)
+                .map(r -> PickupRentalDTO.from(r, licenseByCustomer.get(r.getCustomer().getCustomerId())))
                 .toList();
     }
 
@@ -101,7 +112,65 @@ public class StaffPickupService {
                 .orElseThrow(() ->
                         new IllegalArgumentException("Không tìm thấy đơn thuê."));
 
-        return PickupRentalDTO.from(rental);
+        DrivingLicense license = licenses.findForCustomers(Set.of(rental.getCustomer().getCustomerId()))
+                .stream().findFirst().orElse(null);
+        return PickupRentalDTO.from(rental, license);
+    }
+
+    // Xác minh GPLX bản gốc tại trạm, không lưu ảnh. Đạt thì lần thuê sau không cần trình lại.
+    @Transactional
+    public void verifyLicense(String staffEmail, Integer rentalId, DrivingLicenseForm form) {
+        Account staff = requireStaff(staffEmail);
+        LockedPickup pickup = lockPickup(rentalId);
+        Rental rental = pickup.rental();
+        requireWaitingForPickup(rental);
+        if (BookingService.pickupLicenseError(pickup.license(), rental.getEndAt()) == null)
+            throw new IllegalArgumentException("GPLX của khách đã được xác minh.");
+
+        licenseService.verifyAtStation(staffEmail, rental.getCustomer(), pickup.license(), form, rental.getEndAt().toLocalDate());
+        saveHistory(rental, staff, "STAFF_LICENSE_VERIFIED", clock.now());
+        em.flush();
+    }
+
+    // BR46: khách không đáp ứng GPLX khi nhận xe → hủy đơn, không hoàn tiền.
+    @Transactional
+    public void rejectForLicense(String staffEmail, Integer rentalId, String reason, String note) {
+        String reasonText = LICENSE_REJECT_REASONS.get(reason);
+        if (reasonText == null) throw new IllegalArgumentException("Vui lòng chọn lý do từ chối giao xe.");
+        if (note != null && note.strip().length() > 500) throw new IllegalArgumentException("Ghi chú tối đa 500 ký tự.");
+
+        Account staff = requireStaff(staffEmail);
+        LockedPickup pickup = lockPickup(rentalId);
+        Rental rental = pickup.rental();
+        LocalDateTime now = clock.now();
+        requireWaitingForPickup(rental);
+        if (BookingService.pickupLicenseError(pickup.license(), rental.getEndAt()) == null)
+            throw new IllegalArgumentException("GPLX của khách đã được xác minh, không thể từ chối giao vì GPLX.");
+
+        vehicleStatuses.recalculateVehicleStatus(rental.getVehicle(), rental.getRentalId());
+        rental.setStatus("CANCELLED");
+        // Không mang GPLX thì chưa biết GPLX đã khai có sai không, nên giữ nguyên trạng thái GPLX.
+        if (pickup.license() != null && !"NO_LICENSE".equals(reason)) {
+            pickup.license().setVerificationStatus(DrivingLicense.REJECTED);
+            pickup.license().setVerifiedAt(now);
+            pickup.license().setReviewedBy(staff);
+            pickup.license().setVerifiedBy(staffProfiles.findByAccount_Email(staffEmail).orElse(null));
+        }
+
+        String detail = note == null || note.isBlank() ? reasonText : reasonText + " – " + note.strip();
+        saveHistory(rental, staff, "STAFF_REJECTED_LICENSE – " + detail, now);
+        notifyCustomer(rental, "Từ chối giao xe do GPLX: " + reasonText, now);
+        em.flush();
+    }
+
+    public static final Map<String, String> LICENSE_REJECT_REASONS;
+    static {
+        Map<String, String> reasons = new LinkedHashMap<>();
+        reasons.put("NO_LICENSE", "Không mang GPLX");
+        reasons.put("MISMATCH", "GPLX không khớp hồ sơ");
+        reasons.put("NOT_CLASS_B", "Không phải hạng B");
+        reasons.put("EXPIRED", "Hết hạn trước ngày trả");
+        LICENSE_REJECT_REASONS = Collections.unmodifiableMap(reasons);
     }
 
     // Hàm xác nhận giao xe
@@ -339,11 +408,7 @@ public class StaffPickupService {
             throw new IllegalArgumentException("Đã hết thời gian thuê.");
         }
 
-        String licenseError = BookingService.eligibility(
-                rental.getCustomer(),
-                pickup.license(),
-                rental.getEndAt()
-        );
+        String licenseError = BookingService.pickupLicenseError(pickup.license(), rental.getEndAt());
 
         if (licenseError != null) {
             throw new IllegalArgumentException(licenseError);

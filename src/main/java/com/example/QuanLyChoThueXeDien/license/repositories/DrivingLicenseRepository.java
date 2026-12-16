@@ -13,6 +13,10 @@ public interface DrivingLicenseRepository extends JpaRepository<DrivingLicense, 
     @EntityGraph(attributePaths = {"customer", "customer.account"})
     List<DrivingLicense> findAllByOrderByLicenseIdDesc();
 
+    @EntityGraph(attributePaths = {"customer", "verifiedBy"})
+    @Query("select l from DrivingLicense l where l.customer.CustomerId in :customerIds")
+    List<DrivingLicense> findForCustomers(@Param("customerIds") Collection<Integer> customerIds);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select l from DrivingLicense l where l.licenseId = :id")
     Optional<DrivingLicense> findForUpdate(@Param("id") Integer id);

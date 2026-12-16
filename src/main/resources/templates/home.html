@@ -116,6 +116,7 @@
             </p>
         </div>
     </div>
+    <th:block th:unless="${#lists.isEmpty(searchResults)}"><p th:replace="~{user/fragment/booking-parts :: roundingNote(${searchResults[0].duration})}"></p></th:block>
     <div class="card empty-state" th:if="${#lists.isEmpty(searchResults)}">
         <p>Không có xe phù hợp</p>
         <span>Bạn thử đổi trạm, thời gian hoặc bỏ bớt bộ lọc nhé.</span><br>
@@ -136,7 +137,7 @@
                 </div>
                 <p class="stock-left"><span class="badge badge-green" th:text="|Còn ${result.modelVehiclesLeft} xe mẫu này tại trạm|"></span></p>
                 <div class="price" th:if="${result.priceError == null}">
-                    <span th:text="|${result.rentalDays} ngày thuê|"></span>
+                    <span th:insert="~{user/fragment/booking-parts :: duration(${result.duration.days}, ${result.duration.extraHours})}"></span>
                     <strong>[[${#numbers.formatDecimal(result.dailyRate, 1, 'POINT', 0, 'COMMA')}]]đ<span>/ngày</span></strong>
                 </div>
                 <div class="quote-total" th:if="${result.priceError == null}">
@@ -148,12 +149,12 @@
                 <div class="quote-error" th:if="${result.priceError != null}">
                     <strong>Chưa thể báo giá</strong>
                     <p th:text="${result.priceError}"></p>
-                    <span th:text="|Thời lượng: ${result.rentalDays} ngày thuê|"></span>
+                    <span>Thời lượng: <th:block th:replace="~{user/fragment/booking-parts :: duration(${result.duration.days}, ${result.duration.extraHours})}"></th:block></span>
                 </div>
             </div>
         </article>
     </div>
-    <p class="search-note" th:unless="${#lists.isEmpty(searchResults)}">Mỗi thẻ là một xe phù hợp với lịch bạn chọn. Số ngày thuê được làm tròn lên theo mỗi 24 giờ.</p>
+    <p class="search-note" th:unless="${#lists.isEmpty(searchResults)}">Mỗi thẻ là một xe phù hợp với lịch bạn chọn. Tiền thuê = giá ngày × số giờ ÷ 24, phần lẻ dưới 1 giờ làm tròn lên 1 giờ.</p>
 </div></section>
 
 <section class="section" th:if="${searchAttempted != true and !cataloguePage}" aria-labelledby="featured-title"><div class="container">

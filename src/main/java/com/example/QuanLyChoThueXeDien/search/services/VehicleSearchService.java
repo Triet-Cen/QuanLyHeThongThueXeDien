@@ -84,7 +84,7 @@ public class VehicleSearchService {
                 now
         ); //chỗ này để gọi các xe còn trống theo customer đã search
 
-        long days = rentalDays(form.getStartAt(), form.getEndAt());
+        var duration = RentalQuoteService.rentalDuration(form.getStartAt(), form.getEndAt());
 
         // TK04: chọn giá theo ngày nhận, không theo ngày hôm nay.
         Map<Integer, List<RentalPrice>> priceGroups =
@@ -110,7 +110,7 @@ public class VehicleSearchService {
 
             try {
                 dailyRate = RentalQuoteService.requireRate(applicable);
-                total = RentalQuoteService.amounts(dailyRate, days, BigDecimal.ZERO).totalAmount();
+                total = RentalQuoteService.amounts(dailyRate, duration.totalHours(), BigDecimal.ZERO).totalAmount();
             } catch (IllegalArgumentException e) { priceError = e.getMessage(); } //kiểm tra giá và tính tổng tiền
 
             return new VehicleSearchCard(
@@ -124,7 +124,7 @@ public class VehicleSearchService {
                     vehicle.getStation().getStationName(),
                     leftByModel.get(vehicleModel.getModelId()),
                     dailyRate,
-                    days,
+                    duration,
                     total,
                     priceError
             );
@@ -154,6 +154,7 @@ public class VehicleSearchService {
                     "Giờ trả xe phải sau giờ nhận xe."
             );
         }
+        RentalQuoteService.rentalDuration(form.getStartAt(), form.getEndAt()); // chặn thuê dưới 6 giờ
 
         stations.findById(form.getStationId())
                 .filter(s -> "ACTIVE".equals(s.getStationStatus()))
@@ -184,12 +185,5 @@ public class VehicleSearchService {
             }
         }
     }
-
-    public static long rentalDays(
-            LocalDateTime start,
-            LocalDateTime end
-    ) {
-        return RentalQuoteService.rentalDays(start, end);
-    } //tính số ngày thuê
 
 }

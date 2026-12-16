@@ -13,6 +13,7 @@
     const cancelButton = document.getElementById("modal-cancel");
     const imageField = document.getElementById("handover-image-field");
     const imageInput = document.getElementById("handover-images");
+    const rejectField = document.getElementById("license-reject-field");
     let handoverRentalId = null;
 
     let openingButton = null;
@@ -33,6 +34,14 @@
             description:
                 "Customer did not arrive to pick up the vehicle. Are you sure?",
             buttonText: "Mark No Show",
+            buttonClass: "btn btn-danger"
+        },
+
+        "reject-license": {
+            title: "Từ chối giao xe do GPLX",
+            description:
+                "Khách không đáp ứng điều kiện GPLX. Đơn sẽ bị hủy và không hoàn tiền.",
+            buttonText: "Từ chối giao xe",
             buttonClass: "btn btn-danger"
         }
     };
@@ -58,6 +67,8 @@
             imageField.disabled = action !== "confirm";
             imageInput.disabled = action !== "confirm";
             imageInput.value = "";
+            rejectField.hidden = action !== "reject-license";
+            rejectField.disabled = action !== "reject-license";
             if (action === "confirm" && handoverRentalId !== rentalId) {
                 imageField.querySelectorAll("textarea").forEach(field => { field.value = ""; });
                 document.getElementById("handover-battery").value = button.dataset.batteryLevel || "";

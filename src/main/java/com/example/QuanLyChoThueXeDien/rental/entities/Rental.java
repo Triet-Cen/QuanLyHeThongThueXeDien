@@ -50,6 +50,9 @@ public class Rental {
     @Column(name = "SoNgayThue")
     private Integer rentalDays;
 
+    @Column(name = "SoGioLe")
+    private Integer extraHours;
+
     @Column(name = "DonGiaNgayApDung")
     private BigDecimal dailyRate;
 

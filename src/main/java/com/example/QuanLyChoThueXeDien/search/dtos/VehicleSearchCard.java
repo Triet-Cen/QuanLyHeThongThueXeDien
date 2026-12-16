@@ -1,5 +1,6 @@
 package com.example.QuanLyChoThueXeDien.search.dtos;
 
+import com.example.QuanLyChoThueXeDien.pricing.services.RentalQuoteService;
 import java.math.BigDecimal;
 
 public record VehicleSearchCard(
@@ -13,7 +14,7 @@ public record VehicleSearchCard(
         String stationName,
         long modelVehiclesLeft,
         BigDecimal dailyRate,
-        long rentalDays,
+        RentalQuoteService.RentalDuration duration,
         BigDecimal estimatedAmount,
         String priceError
 ) {}

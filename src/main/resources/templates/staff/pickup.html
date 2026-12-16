@@ -69,6 +69,7 @@
                             <th scope="col">Phone</th>
                             <th scope="col">Vehicle</th>
                             <th scope="col">Pickup Date</th>
+                            <th scope="col">GPLX</th>
                             <th scope="col">Status</th>
                             <th scope="col">Actions</th>
                         </tr>
@@ -76,7 +77,7 @@
 
                         <tbody>
                         <tr th:if="${#lists.isEmpty(rentals)}">
-                            <td colspan="7" class="empty-state">
+                            <td colspan="8" class="empty-state">
                                 No BOOKED rentals match the current filters.
                             </td>
                         </tr>
@@ -100,6 +101,11 @@
                             </td>
 
                             <td>
+                                <span class="badge license-ok" th:if="${r.licenseVerified}">Đã xác minh</span>
+                                <span class="badge license-check" th:unless="${r.licenseVerified}">Cần kiểm tra tại trạm</span>
+                            </td>
+
+                            <td>
                                 <span class="badge booked"
                                       th:text="${r.status}">
                                 </span>
@@ -119,6 +125,8 @@
                                     <button type="button"
                                             class="btn btn-primary"
                                             data-pickup-action="confirm"
+                                            th:disabled="${!r.licenseVerified}"
+                                            th:title="${r.licenseVerified ? null : 'Cần xác minh GPLX trước khi giao xe'}"
                                             th:attr="data-rental-id=${r.rentalId},data-battery-level=${r.batteryLevel}">
                                         Confirm
                                     </button>
@@ -178,6 +186,37 @@
                             </dd>
                         </div>
                     </dl>
+
+                    <h3>Driving License</h3>
+
+                    <dl class="detail-fields">
+                        <div>
+                            <dt>Trạng thái</dt>
+                            <dd>
+                                <span class="badge license-ok" th:if="${r.licenseVerified}">Đã xác minh</span>
+                                <span class="badge license-check" th:unless="${r.licenseVerified}">Cần kiểm tra tại trạm</span>
+                            </dd>
+                        </div>
+
+                        <div th:if="${r.licenseNumber != null}">
+                            <dt>Số GPLX</dt>
+                            <dd th:text="${r.licenseNumberMasked}"></dd>
+                        </div>
+
+                        <div th:if="${r.licenseExpiry != null}">
+                            <dt>Ngày hết hạn</dt>
+                            <dd th:text="${#temporals.format(r.licenseExpiry, 'dd/MM/yyyy')}"></dd>
+                        </div>
+
+                        <div th:if="${r.licenseVerified}">
+                            <dt>Xác minh</dt>
+                            <dd th:text="|${#temporals.format(r.licenseVerifiedAt, 'dd/MM/yyyy HH:mm')}${r.licenseVerifiedBy == null ? '' : ' · ' + r.licenseVerifiedBy}|"></dd>
+                        </div>
+                    </dl>
+
+                    <p class="notice notice-success" th:if="${r.licenseVerified and r.booked}">
+                        GPLX đã được xác minh, không cần khách trình lại.</p>
+                    <p class="notice notice-warning" th:unless="${r.licenseVerified}" th:text="${r.licenseError}"></p>
 
                     <h3>Rental Information</h3>
 
@@ -240,8 +279,17 @@
                         <button type="button"
                                 class="btn btn-primary"
                                 data-pickup-action="confirm"
+                                th:disabled="${!r.licenseVerified}"
                                 th:attr="data-rental-id=${r.rentalId},data-battery-level=${r.batteryLevel}">
                             Confirm Pickup
+                        </button>
+
+                        <button type="button"
+                                class="btn btn-danger"
+                                th:unless="${r.licenseVerified}"
+                                data-pickup-action="reject-license"
+                                th:attr="data-rental-id=${r.rentalId}">
+                            Từ chối giao do GPLX
                         </button>
 
                         <button type="button"
@@ -252,9 +300,33 @@
                         </button>
                     </div>
 
+                    <!-- Xác minh GPLX bản gốc tại trạm, không lưu ảnh -->
+                    <details class="failure-box license-box" th:if="${r.booked and !r.licenseVerified}" open>
+                        <summary>Xác minh GPLX tại trạm</summary>
+                        <form class="failure-form" method="post" th:action="@{/staff/pickup}">
+                            <input type="hidden" name="pickupAction" value="verify-license">
+                            <input type="hidden" name="rentalId" th:value="${r.rentalId}">
+                            <input type="hidden" name="query" th:value="${query}">
+                            <input type="hidden" name="pickupDate" th:value="${pickupDate}">
+                            <p class="failure-hint">Đối chiếu GPLX bản gốc: họ tên khớp hồ sơ, hạng B, còn hạn đến
+                                [[${#temporals.format(r.endAt, 'dd/MM/yyyy')}]]. Sửa số/ngày nếu khác bản khách đã khai.</p>
+                            <label for="license-number">Số GPLX</label>
+                            <input id="license-number" name="licenseNumber" maxlength="100" required th:value="${r.licenseNumber}">
+                            <label for="license-class">Hạng</label>
+                            <input id="license-class" value="B" disabled>
+                            <label for="license-issue">Ngày cấp</label>
+                            <input id="license-issue" type="date" name="issueDate" required th:value="${r.licenseIssueDate}">
+                            <label for="license-expiry">Ngày hết hạn</label>
+                            <input id="license-expiry" type="date" name="expiryDate" required th:value="${r.licenseExpiry}">
+                            <a th:if="${r.hasLicenseImage}" target="_blank" rel="noopener"
+                               th:href="@{/staff/licenses/{id}/image(id=${r.licenseId})}">Xem ảnh khách đã khai</a>
+                            <button type="submit" class="btn btn-primary">GPLX hợp lệ — xác minh</button>
+                        </form>
+                    </details>
+
                     <!-- BR47: xe không đạt điều kiện giao -->
                     <details class="failure-box" th:if="${r.booked}">
-                        <summary>Xe không đạt điều kiện giao</summary>
+                        <summary>Bảo trì</summary>
                         <form class="failure-form" method="post" th:action="@{/staff/pickup}">
                             <input type="hidden" name="pickupAction" value="vehicle-failure">
                             <input type="hidden" name="rentalId" th:value="${r.rentalId}">
@@ -342,7 +414,19 @@
                 <label for="handover-images">Ảnh giao xe</label>
                 <input type="file" id="handover-images" name="handoverImages"
                        accept="image/jpeg,image/png,image/webp" multiple disabled>
-                <p>Tối đa 10 ảnh, mỗi ảnh 5 MiB. Ảnh được lưu vào thư mục riêng của đơn trên Cloudinary.</p>
+
+            </fieldset>
+
+            <fieldset id="license-reject-field" class="handover-fields" hidden disabled>
+                <legend>Lý do từ chối giao xe</legend>
+                <label for="license-reject-reason">Lý do</label>
+                <select id="license-reject-reason" name="licenseRejectReason" required>
+                    <option value="">— Chọn —</option>
+                    <option th:each="reason : ${licenseRejectReasons}" th:value="${reason.key}" th:text="${reason.value}"></option>
+                </select>
+                <label for="license-reject-note">Ghi chú (không bắt buộc)</label>
+                <textarea id="license-reject-note" name="licenseRejectNote" rows="2" maxlength="500"></textarea>
+                <p>Đơn sẽ bị hủy và không hoàn tiền (BR46). Thao tác không hoàn tác được.</p>
             </fieldset>
 
             <div class="modal-actions">

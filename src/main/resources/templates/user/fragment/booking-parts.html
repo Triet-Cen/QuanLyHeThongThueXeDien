@@ -10,7 +10,14 @@
     </ol>
 </div>
 
-<div th:fragment="schedule(startAt, endAt, stationName, days)" th:remove="tag"
+<span th:fragment="duration(days, hours)" th:remove="tag"
+      th:text="${days == 0 ? hours + ' giờ' : (hours == 0 ? days + ' ngày' : days + ' ngày ' + hours + ' giờ')}"></span>
+
+<!-- Giờ trả giữ nguyên, chỉ thời gian tính tiền được làm tròn lên giờ -->
+<p class="notice notice-warning" th:fragment="roundingNote(d)" th:if="${d.roundedUp}">Bạn chọn [[${d.actual.toHours()}]] giờ [[${d.actual.toMinutesPart()}]] phút.
+    Thời gian tính tiền được làm tròn lên [[${d.totalHours}]] giờ (<th:block th:replace="~{:: duration(${d.days}, ${d.extraHours})}"></th:block>).</p>
+
+<div th:fragment="schedule(startAt, endAt, stationName, days, hours)" th:remove="tag"
      th:with="weekdays=${ {'Thứ Hai', 'Thứ Ba', 'Thứ Tư', 'Thứ Năm', 'Thứ Sáu', 'Thứ Bảy', 'Chủ nhật'} }">
     <div class="timeline">
         <div class="tl-item"><span class="tl-dot"></span><div>
@@ -24,7 +31,7 @@
             <p class="muted small">Trả lại đúng trạm nhận</p>
         </div></div>
     </div>
-    <p class="tl-days"><strong th:text="|${days} ngày|"></strong> tính thuê</p>
+    <p class="tl-days"><strong th:insert="~{:: duration(${days}, ${hours})}"></strong> tính thuê</p>
 </div>
 
 <div class="mini-car xn-car" th:fragment="car(modelName, imageUrl, description, vehicleId, licensePlate)">
@@ -45,7 +52,7 @@
 <!-- Tiền thuê đã chốt trên đơn -->
 <div class="rows" th:fragment="costs(rental)">
     <div class="row"><span>Đơn giá</span><span th:text="|${#numbers.formatDecimal(rental.dailyRate, 1, 'POINT', 0, 'COMMA')}đ/ngày|"></span></div>
-    <div class="row"><span>Số ngày</span><span th:text="|${rental.rentalDays} ngày|"></span></div>
+    <div class="row"><span>Thời gian tính thuê</span><span th:insert="~{:: duration(${rental.rentalDays}, ${rental.extraHours})}"></span></div>
     <div class="row"><span>Tiền thuê</span><span th:text="|${#numbers.formatDecimal(rental.rentalAmount, 1, 'POINT', 0, 'COMMA')}đ|"></span></div>
     <div class="row"><span>Mã giảm</span><span th:text="${rental.couponCode == null ? 'Không áp dụng' : rental.couponCode}"></span></div>
     <div class="row" th:if="${rental.discountAmount != null and rental.discountAmount.signum() > 0}"><span>Tiền giảm</span><span th:text="|−${#numbers.formatDecimal(rental.discountAmount, 1, 'POINT', 0, 'COMMA')}đ|"></span></div>

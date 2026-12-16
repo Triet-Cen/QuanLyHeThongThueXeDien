@@ -42,7 +42,7 @@ public class DrivingLicense {
     private LocalDate expiryDate;
 
 
-    @Column(name = "AnhGPLX", nullable = false, length = 2048)
+    @Column(name = "AnhGPLX", length = 2048)
     private String imagePath;
 
 

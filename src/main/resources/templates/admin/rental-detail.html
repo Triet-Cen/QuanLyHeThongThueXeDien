@@ -20,7 +20,7 @@
 <dt>Giờ nhận dự kiến</dt><dd class="schedule-time"><strong th:text="${r.pickupDate}"></strong><small th:text="${r.pickupTime}"></small></dd>
 <dt>Giờ trả dự kiến</dt><dd class="schedule-time"><strong th:text="${r.returnDate}"></strong><small th:text="${r.returnTime}"></small></dd>
 <dt>Hạn giữ lịch</dt><dd th:text="${r.ThoiHanGiuCho}"></dd>
-<dt>Số ngày</dt><dd th:text="${r.SoNgayThue}"></dd>
+<dt>Thời gian tính thuê</dt><dd th:insert="~{user/fragment/booking-parts :: duration(${r.SoNgayThue}, ${r.SoGioLe})}"></dd>
 </dl></section><section class="work-card"><h3>Giá đã chốt</h3><dl class="detail-facts"><dt>Đơn giá chốt (đ/ngày)</dt><dd th:text="${r.DonGiaNgayApDung}"></dd>
 <dt>Tiền thuê trước giảm (đ)</dt><dd th:text="${r.TienThue}"></dd>
 <dt>Mã giảm</dt><dd th:text="${r.MaGiamGia}"></dd>

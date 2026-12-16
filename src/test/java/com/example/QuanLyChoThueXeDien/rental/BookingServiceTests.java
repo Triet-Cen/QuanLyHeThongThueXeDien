@@ -62,8 +62,8 @@ class BookingServiceTests {
     }
 
     BookingQuote accepted(BigDecimal rate) {
-        return new BookingQuote(form.copy(), "51A-000.01", "Xe X", null, null, "Trạm A", 1, rate, BigDecimal.ZERO,
-            RentalQuoteService.amounts(rate, 1, BigDecimal.ZERO), null, now);
+        return new BookingQuote(form.copy(), "51A-000.01", "Xe X", null, null, "Trạm A", RentalQuoteService.rentalDuration(form.getStartAt(), form.getEndAt()), rate, BigDecimal.ZERO,
+            RentalQuoteService.amounts(rate, 24, BigDecimal.ZERO), null, false, now);
     }
 
     @Test void createsSnapshotsAndOriginalDeadlineWithoutChangingVehicle() {
@@ -94,10 +94,20 @@ class BookingServiceTests {
         verify(rentals, never()).saveAndFlush(any());
     }
 
+    @Test void customerWithoutVerifiedLicenseCanStillBook() {
+        when(licenses.findByCustomer_Account_Email("a")).thenReturn(Optional.empty());
+        assertEquals(8, service.create("a", accepted(new BigDecimal("1200000"))));
+        when(licenses.findByCustomer_Account_Email("a")).thenReturn(Optional.of(license));
+        for (String status : java.util.List.of(DrivingLicense.UNVERIFIED, DrivingLicense.REJECTED)) {
+            license.setVerificationStatus(status);
+            assertEquals(8, service.create("a", accepted(new BigDecimal("1200000"))));
+        }
+    }
+
     @Test void changingLicenseOrPriceAfterQuoteBlocksCreation() {
-        license.setVerificationStatus(DrivingLicense.UNVERIFIED);
+        license.setExpiryDate(form.getEndAt().toLocalDate().minusDays(1));
         assertThrows(IllegalArgumentException.class, () -> service.create("a", accepted(new BigDecimal("1200000"))));
-        license.setVerificationStatus(DrivingLicense.VERIFIED);
+        license.setExpiryDate(now.toLocalDate().plusYears(1));
         assertThrows(IllegalArgumentException.class, () -> service.create("a", accepted(BigDecimal.TEN)));
         verify(rentals, never()).saveAndFlush(any());
     }

@@ -22,7 +22,7 @@ class LicenseReminderAdviceTests {
         assertNull(advice.licenseReminder(staff));
         verifyNoInteractions(licenses);
 
-        assertTrue(advice.licenseReminder(customer).contains("khai giấy phép"));
+        assertTrue(advice.licenseReminder(customer).contains("GPLX hạng B bản gốc đến trạm"));
 
         var license = new DrivingLicense();
         license.setVerificationStatus(DrivingLicense.UNVERIFIED);

@@ -47,7 +47,7 @@
 
             <div class="card card-pad">
                 <div class="xn-sec-head"><h3>Lịch thuê</h3></div>
-                <div th:replace="~{user/fragment/booking-parts :: schedule(${r.startAt}, ${r.endAt}, ${r.pickupStation.stationName}, ${r.rentalDays})}"></div>
+                <div th:replace="~{user/fragment/booking-parts :: schedule(${r.startAt}, ${r.endAt}, ${r.pickupStation.stationName}, ${r.rentalDays}, ${r.extraHours})}"></div>
             </div>
         </div>
 

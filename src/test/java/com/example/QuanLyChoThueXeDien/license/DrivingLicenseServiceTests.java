@@ -47,6 +47,60 @@ class DrivingLicenseServiceTests {
         when(cloudinary.newReference("old.jpg")).thenReturn(CLOUD_IMAGE);
         when(images.read("old.jpg")).thenReturn(IMAGE_BYTES);
     }
+    // ==================== Xác minh tại trạm ====================
+    final LocalDate rentalEnd = LocalDate.of(2029, 6, 1);
+
+    @Test void stationVerificationCreatesLicenseWithoutImage() {
+        when(licenses.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
+        service.verifyAtStation("staff", customer, null, form, rentalEnd);
+        var saved = org.mockito.ArgumentCaptor.forClass(DrivingLicense.class);
+        verify(licenses).saveAndFlush(saved.capture());
+        assertSame(customer, saved.getValue().getCustomer());
+        assertEquals("123", saved.getValue().getLicenseNumber());
+        assertEquals("B", saved.getValue().getLicenseClass());
+        assertEquals(DrivingLicense.VERIFIED, saved.getValue().getVerificationStatus());
+        assertNull(saved.getValue().getImagePath());
+        assertNotNull(saved.getValue().getVerifiedBy()); assertNotNull(saved.getValue().getReviewedBy());
+        assertNotNull(saved.getValue().getVerifiedAt());
+    }
+
+    @Test void stationVerificationKeepsImageWhenDetailsMatchAndDropsItWhenChanged() {
+        license.setVerificationStatus(DrivingLicense.UNVERIFIED);
+        form.setIssueDate(license.getIssueDate()); form.setExpiryDate(license.getExpiryDate());
+        service.verifyAtStation("staff", customer, license, form, LocalDate.now());
+        assertEquals("old.jpg", license.getImagePath());
+        assertEquals(DrivingLicense.VERIFIED, license.getVerificationStatus());
+
+        license.setVerificationStatus(DrivingLicense.UNVERIFIED);
+        form.setLicenseNumber("456");
+        TransactionSynchronizationManager.initSynchronization();
+        try {
+            service.verifyAtStation("staff", customer, license, form, LocalDate.now());
+            assertNull(license.getImagePath());
+            assertEquals("456", license.getLicenseNumber());
+            TransactionSynchronizationManager.getSynchronizations().getFirst().afterCompletion(TransactionSynchronization.STATUS_COMMITTED);
+            verify(images).delete("old.jpg");
+        } finally { TransactionSynchronizationManager.clearSynchronization(); }
+    }
+
+    @Test void stationVerificationRejectsDuplicateNumberAndExpiryBeforeReturn() {
+        DrivingLicense other = new DrivingLicense(); other.setLicenseId(2);
+        when(licenses.findByLicenseNumber("123")).thenReturn(Optional.of(other));
+        assertThrows(IllegalArgumentException.class, () -> service.verifyAtStation("staff", customer, null, form, rentalEnd));
+        when(licenses.findByLicenseNumber("123")).thenReturn(Optional.empty());
+        assertThrows(IllegalArgumentException.class,
+            () -> service.verifyAtStation("staff", customer, null, form, form.getExpiryDate().plusDays(1)));
+        form.setExpiryDate(form.getIssueDate());
+        assertThrows(IllegalArgumentException.class, () -> service.verifyAtStation("staff", customer, null, form, rentalEnd));
+        verify(licenses, never()).saveAndFlush(any());
+    }
+
+    @Test void licenseWithoutImageReturns404AndCannotBeApprovedOnline() {
+        license.setImagePath(null); license.setVerificationStatus(DrivingLicense.UNVERIFIED);
+        assertThrows(org.springframework.web.server.ResponseStatusException.class, () -> service.ownImage("customer"));
+        assertThrows(IllegalArgumentException.class, () -> service.verify(1, "staff", null, DrivingLicense.VERIFIED));
+    }
+
     @Test void replacementResetsVerificationAndCleansImagesOnlyAfterCommit() {
         when(images.save(null)).thenReturn("new.jpg");
         TransactionSynchronizationManager.initSynchronization();

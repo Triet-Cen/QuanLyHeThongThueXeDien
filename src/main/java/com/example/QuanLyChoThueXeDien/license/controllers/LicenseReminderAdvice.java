@@ -22,9 +22,9 @@ public class LicenseReminderAdvice {
         if (authentication == null || authentication.getAuthorities().stream()
                 .noneMatch(authority -> "ROLE_CUSTOMER".equals(authority.getAuthority()))) return null;
         DrivingLicense license = licenses.own(authentication.getName());
-        if (license == null) return "Bạn cần khai giấy phép lái xe và được nhân viên xác minh trước khi xác nhận đơn thuê.";
+        if (license == null) return "Bạn có thể khai GPLX trước để nhận xe nhanh hơn, hoặc mang GPLX hạng B bản gốc đến trạm để nhân viên xác minh.";
         if (DrivingLicense.VERIFIED.equals(license.getVerificationStatus())) return null;
         return "GPLX của bạn đang ở trạng thái: " + license.getVerificationStatus()
-                + ". Đơn thuê chỉ được xác nhận khi GPLX đã được xác minh.";
+                + ". Khi nhận xe, vui lòng mang GPLX bản gốc để nhân viên xác minh tại trạm.";
     }
 }

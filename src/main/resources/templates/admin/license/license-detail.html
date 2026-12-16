@@ -35,7 +35,8 @@
             license.verifiedAt, 'dd/MM/yyyy HH:mm')}"></span>
     </p>
 
-    <img th:src="@{/admin/licenses/{id}/image(id=${license.licenseId})}"
+    <p th:if="${license.imagePath == null}">Xác minh tại trạm, không lưu ảnh.</p>
+    <img th:if="${license.imagePath != null}" th:src="@{/admin/licenses/{id}/image(id=${license.licenseId})}"
          alt="Ảnh GPLX khách cung cấp"
          style="display:block;max-width:100%;max-height:480px;object-fit:contain">
 

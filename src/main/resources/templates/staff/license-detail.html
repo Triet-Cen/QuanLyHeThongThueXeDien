@@ -85,7 +85,8 @@
         <div>
             <h3>Ảnh giấy phép lái xe</h3>
 
-            <img class="staff-license-image"
+            <p th:if="${license.imagePath == null}">Xác minh tại trạm, không lưu ảnh.</p>
+            <img class="staff-license-image" th:if="${license.imagePath != null}"
                  th:src="@{/staff/licenses/{id}/image(
                      id=${license.licenseId}
                  )}"

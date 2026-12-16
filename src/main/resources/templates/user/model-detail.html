@@ -111,11 +111,11 @@
                     <input class="input" type="datetime-local" id="endAt" name="endAt" required>
                 </div>
                 <div class="rows" th:if="${dailyRate != null}">
-                    <div class="row"><span data-quote-days>Số ngày thuê</span><span data-quote-subtotal>—</span></div>
+                    <div class="row"><span data-quote-days>Thời gian thuê</span><span data-quote-subtotal>—</span></div>
                     <div class="row total"><span>Tạm tính</span><span data-quote-total>—</span></div>
                 </div>
                 <button class="btn btn-primary btn-block" type="submit" th:disabled="${dailyRate == null}">Đặt xe này</button>
-                <p class="muted small">Số ngày làm tròn lên theo mỗi 24 giờ. Giá chốt khi xác nhận đơn.</p>
+                <p class="muted small">Thuê tối thiểu 6 giờ, phần lẻ dưới 1 giờ làm tròn lên 1 giờ. Giá chốt khi xác nhận đơn.</p>
             </form>
         </aside>
     </div>
@@ -135,10 +135,13 @@
     const money = n => n.toLocaleString("vi-VN") + "đ";
     const update = () => {
         const ms = new Date(form.endAt.value) - new Date(form.startAt.value);
-        const days = ms > 0 ? Math.ceil(ms / 86400000) : 0;
-        form.querySelector("[data-quote-days]").textContent = days ? `${money(rate)} × ${days} ngày` : "Số ngày thuê";
-        form.querySelector("[data-quote-subtotal]").textContent = days ? money(rate * days) : "—";
-        form.querySelector("[data-quote-total]").textContent = days ? money(rate * days) : "—";
+        const hours = ms > 0 ? Math.ceil(ms / 3600000) : 0;
+        const ok = hours >= 6;
+        const span = (Math.floor(hours / 24) ? `${Math.floor(hours / 24)} ngày ` : "") + (hours % 24 ? `${hours % 24} giờ` : "");
+        const amount = Math.round(rate * hours / 24);
+        form.querySelector("[data-quote-days]").textContent = ok ? `${money(rate)}/ngày × ${span.trim()}` : (hours ? "Thuê tối thiểu 6 giờ" : "Thời gian thuê");
+        form.querySelector("[data-quote-subtotal]").textContent = ok ? money(amount) : "—";
+        form.querySelector("[data-quote-total]").textContent = ok ? money(amount) : "—";
     };
     form.startAt.addEventListener("input", update);
     form.endAt.addEventListener("input", update);
