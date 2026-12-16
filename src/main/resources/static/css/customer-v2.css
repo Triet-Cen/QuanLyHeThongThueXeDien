@@ -65,6 +65,8 @@ p { margin: 0; }
 .nav a { color: var(--muted); padding: 8px 12px; border-radius: 8px; font-weight: 500; }
 .nav a:hover { background: var(--surface-2); color: var(--text); text-decoration: none; }
 .nav a.active { color: var(--text); background: var(--surface-2); }
+.header-search { flex: 0 1 260px; }
+.header-search .input { width: 100%; }
 .user-chip { display: flex; align-items: center; gap: 10px; color: var(--text); font-weight: 500; }
 .user-chip:hover { text-decoration: none; }
 .avatar {
@@ -238,6 +240,7 @@ textarea.input { height: auto; min-height: 96px; padding: 10px 12px; resize: ver
   .sticky { position: static; }
   .site-header .container { flex-wrap: wrap; height: auto; padding: 10px 0; gap: 8px 16px; justify-content: space-between; }
   .nav { order: 3; flex-basis: 100%; overflow-x: auto; white-space: nowrap; }
+  .header-search { order: 4; flex-basis: 100%; }
 }
 @media (max-width: 640px) {
   .booking { grid-template-columns: 1fr; }

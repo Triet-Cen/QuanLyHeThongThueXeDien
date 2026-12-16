@@ -13,6 +13,7 @@ import java.util.Map;
 import com.example.QuanLyChoThueXeDien.auth.dtos.RegisterRequest;
 import com.example.QuanLyChoThueXeDien.auth.services.RegistrationService;
 import com.example.QuanLyChoThueXeDien.search.dtos.VehicleSearchForm;
+import com.example.QuanLyChoThueXeDien.search.services.VehicleKeywordMatcher;
 import com.example.QuanLyChoThueXeDien.search.services.VehicleSearchService;
 import com.example.QuanLyChoThueXeDien.session.BookingSession;
 import jakarta.validation.Valid;
@@ -23,6 +24,7 @@ import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.security.core.Authentication;
 
@@ -120,10 +122,11 @@ public class AuthController {
     }
 
     @GetMapping("/home")
-    public String home(Model model, Principal principal) {
+    public String home(Model model, Principal principal, @RequestParam(required = false) String q) {
         List<VehicleModel> vehicleModels = vehicleModelService.findAll().stream()
                 .filter(item -> "ACTIVE".equals(item.getModelStatus()))
                 .filter(item -> "ACTIVE".equals(item.getCategory().getCategoryStatus()))
+                .filter(item -> VehicleKeywordMatcher.matches(item, q))
                 .toList();
 
         LocalDate today = LocalDate.now(ZoneId.of("Asia/Ho_Chi_Minh"));

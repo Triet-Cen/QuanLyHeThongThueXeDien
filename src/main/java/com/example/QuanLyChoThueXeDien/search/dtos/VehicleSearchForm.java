@@ -17,6 +17,7 @@ public class VehicleSearchForm {
 
     private Integer categoryId;
     private Integer modelId;
+    private String keyword;
 
     @NotNull(message = "Vui lòng nhập ngày giờ nhận xe")
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME)

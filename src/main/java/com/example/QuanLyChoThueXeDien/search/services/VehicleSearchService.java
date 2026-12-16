@@ -82,7 +82,9 @@ public class VehicleSearchService {
                 form.getStartAt(),
                 form.getEndAt(),
                 now
-        ); //chỗ này để gọi các xe còn trống theo customer đã search
+        ).stream()
+                .filter(v -> VehicleKeywordMatcher.matches(v.getVehicleModel(), form.getKeyword()))
+                .toList(); //chỗ này để gọi các xe còn trống theo customer đã search
 
         var duration = RentalQuoteService.rentalDuration(form.getStartAt(), form.getEndAt());
 

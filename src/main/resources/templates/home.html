@@ -21,6 +21,11 @@
             <a th:if="${searchAttempted != true}" th:href="@{/home#how-it-works}">Cách thuê</a>
             <a sec:authorize="hasRole('CUSTOMER')" th:href="@{/bookings}">Đơn của tôi</a>
         </nav>
+        <form class="header-search" role="search" th:action="@{/home}" method="get">
+            <input type="hidden" name="view" value="vehicles">
+            <input class="input" type="search" name="q" th:value="${param.q}" aria-label="Tìm mẫu xe"
+                   placeholder="Tìm xe: 5 chỗ, gầm cao, VinFast...">
+        </form>
         <div class="header-actions">
             <a sec:authorize="hasRole('CUSTOMER')" class="user-chip" th:href="@{/profile}" title="Mở hồ sơ của tôi">
                 <span class="avatar" th:text="${#strings.isEmpty(email) ? 'KH' : #strings.toUpperCase(#strings.substring(email, 0, 1))}">KH</span>
@@ -85,6 +90,10 @@
                 <option th:each="item : ${searchModels}" th:value="${item.modelId}"
                         th:attr="data-category=${item.category.categoryId}" th:text="${item.modelName}"></option>
             </select>
+        </div>
+        <div class="field">
+            <label for="keyword">Từ khóa <span class="opt">(tùy chọn)</span></label>
+            <input class="input" type="text" th:field="*{keyword}" placeholder="VD: xe 5 chỗ, gầm cao, xe gia đình">
         </div>
         <div class="field">
             <label for="startAt">Nhận xe <span class="req" aria-hidden="true">*</span></label>
@@ -187,7 +196,9 @@
            th:text="|${#lists.size(vehicleModels)} mẫu xe điện|">Các mẫu xe điện</p>
     </div>
     <div class="card empty-state" th:if="${#lists.isEmpty(vehicleModels)}">
-        <p>Hiện chưa có mẫu xe để hiển thị.</p><span>Bạn có thể quay lại xem sau.</span>
+        <p th:if="${param.q == null or #strings.isEmpty(param.q[0])}">Hiện chưa có mẫu xe để hiển thị.</p>
+        <p th:unless="${param.q == null or #strings.isEmpty(param.q[0])}" th:text="|Không tìm thấy mẫu xe khớp với “${param.q}”.|">Không tìm thấy mẫu xe.</p>
+        <span>Bạn có thể thử từ khóa khác hoặc quay lại xem sau.</span>
     </div>
     <p class="card empty-state ev-filter-empty" hidden>Chưa có mẫu xe thuộc loại này. Bạn hãy chọn loại xe khác.</p>
     <div id="model-catalog" class="car-grid">
