@@ -76,9 +76,14 @@
 
         <div class="alert alert-error"
              role="alert"
-             th:if="${param.error}">
-            Email hoặc mật khẩu không đúng,
-            hoặc tài khoản đã bị vô hiệu hóa.
+             th:if="${accountLocked == true or param.locked != null}">
+            Tài khoản đã bị khóa. Vui lòng liên hệ quản trị viên.
+        </div>
+
+        <div class="alert alert-error"
+             role="alert"
+             th:if="${param.error != null and accountLocked != true}">
+            Email hoặc mật khẩu không đúng.
         </div>
 
         <form th:action="@{/login}"

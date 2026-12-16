@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title th:text="${pageTitle + ' - E-Vehicle Admin'}">E-Vehicle Admin</title>
     <link rel="stylesheet" th:href="@{/css/admin.css}">
-    <link th:if="${activePage == 'rentals' or activePage == 'maintenance'}" rel="stylesheet" th:href="@{/css/admin-rentals.css}">
+    <link th:if="${activePage == 'rentals' or activePage == 'maintenance' or activePage == 'accounts'}" rel="stylesheet" th:href="@{/css/admin-rentals.css}">
     <link th:if="${activePage == 'maintenance'}" rel="stylesheet" th:href="@{/css/admin-maintenance.css}">
     <script sec:authorize="isAuthenticated()" th:src="@{/js/session-timeout.js}" defer></script>
 </head>
@@ -40,6 +40,7 @@
                     Dashboard
                 </a>
                 <a class="admin-nav-link" th:classappend="${activePage == 'rentals' ? 'active' : ''}" th:href="@{/admin/rentals}">Đơn thuê xe</a>
+                <a class="admin-nav-link" th:classappend="${activePage == 'accounts' ? 'active' : ''}" th:href="@{/admin/accounts}">Tài khoản</a>
                 <a class="admin-nav-link" th:classappend="${activePage == 'maintenance' ? 'active' : ''}" th:href="@{/admin/maintenance}">Bảo trì xe</a>
             </details>
 

@@ -27,6 +27,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.authentication.DisabledException;
+import org.springframework.security.web.WebAttributes;
 
 import java.security.Principal;
 
@@ -54,7 +56,14 @@ public class AuthController {
     }
 
     @GetMapping("/login")
-    public String login(){
+    public String login(jakarta.servlet.http.HttpServletRequest request, Model model){
+        // failureUrl("/login?error") đã lưu lỗi vào session; đọc xong xóa để F5 không hiện lại.
+        jakarta.servlet.http.HttpSession session = request.getSession(false);
+        if (session != null) {
+            Object error = session.getAttribute(WebAttributes.AUTHENTICATION_EXCEPTION);
+            session.removeAttribute(WebAttributes.AUTHENTICATION_EXCEPTION);
+            model.addAttribute("accountLocked", error instanceof DisabledException);
+        }
         return "user/auth/login";
     }
 
