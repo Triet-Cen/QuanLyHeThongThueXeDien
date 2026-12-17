@@ -2,6 +2,8 @@
 <html lang="vi" xmlns:th="http://www.thymeleaf.org" th:replace="~{admin/fragment/layout :: layout('Tài khoản','accounts',~{::#accounts})}">
 <body><section id="accounts" class="rental-workspace">
 <header class="work-heading"><h2>Danh sách tài khoản</h2><span th:text="|${accounts.size()} tài khoản|"></span></header>
+<div class="admin-message success" role="status" th:if="${successMessage != null}" th:text="${successMessage}"></div>
+<div class="admin-message error" role="alert" th:if="${errorMessage != null}" th:text="${errorMessage}"></div>
 <form class="work-card filters" method="get" th:action="@{/admin/accounts}">
 <label>Tìm tài khoản <input type="search" name="keyword" placeholder="Email, họ tên, số điện thoại…" th:value="${param.keyword}"></label>
 <label>Vai trò <select name="role"><option value="">Tất cả</option><option th:each="r : ${roles}" th:value="${r.key}" th:text="${r.value}" th:selected="${param.role != null and param.role[0]==r.key}"></option></select></label>
@@ -12,14 +14,18 @@
 <p class="empty-state" th:if="${accounts.empty}">Không tìm thấy tài khoản phù hợp.</p>
 <div class="work-card table-card admin-table-wrap" th:unless="${accounts.empty}"><table class="admin-table">
 <thead><tr><th>Mã TK</th><th>Email</th><th>Vai trò</th><th>Họ tên</th><th>Trạm</th><th>Trạng thái</th><th>Ngày tạo</th><th></th></tr></thead>
-<tbody><tr th:each="a : ${accounts}">
+<tbody><tr th:each="a : ${accounts}" th:with="active=${#strings.equalsIgnoreCase(a.TrangThai,'ACTIVE')}">
 <td th:text="|TK${a.MaTK}|"></td>
 <td th:text="${a.Email}"></td>
 <td th:text="${roles[#strings.toUpperCase(a.VaiTro)] ?: a.VaiTro}"></td>
 <td><strong th:text="${a.HoTen}"></strong><small th:text="${a.SoDienThoai}"></small></td>
 <td th:text="${a.TenTram}"></td>
-<td><span class="status-chip" th:text="${#strings.equalsIgnoreCase(a.TrangThai,'ACTIVE') ? 'Đang hoạt động' : 'Đã khóa'}"></span></td>
-<td th:text="${a.NgayTao}"></td>
-<td><a class="admin-button light" th:href="@{/admin/accounts/{id}(id=${a.MaTK})}">Chi tiết</a></td>
+<td><span class="status-chip" th:text="${active ? 'Đang hoạt động' : 'Đã khóa'}"></span></td>
+<td th:text="${#temporals.format(a.NgayTao,'dd/MM/yy')}"></td>
+<td><form th:if="${active and !#strings.equalsIgnoreCase(a.Email,adminName)}" method="post" th:action="@{/admin/accounts/{id}/lock(id=${a.MaTK})}"
+      th:attr="data-confirm=${a.SoDonChuaXong > 0 ? 'Khách đang có ' + a.SoDonChuaXong + ' đơn chưa hoàn tất. Vẫn khóa tài khoản này?' : 'Khóa tài khoản này?'}"
+      onsubmit="return confirm(this.dataset.confirm)"><button class="danger-button">Khóa</button></form>
+<form th:unless="${active}" method="post" th:action="@{/admin/accounts/{id}/unlock(id=${a.MaTK})}"
+      onsubmit="return confirm('Mở khóa tài khoản này?')"><button class="admin-button light">Mở khóa</button></form></td>
 </tr></tbody></table></div>
 </section></body></html>

@@ -19,17 +19,13 @@ public class AdminAccountService {
 
     /** Trả về false nếu tài khoản đã bị khóa trước đó. Không đụng tới đơn thuê của khách (K1). */
     @Transactional
-    public boolean lock(int id,String reason,String adminEmail) {
-        if(reason==null || reason.isBlank() || reason.strip().length()>255)
-            throw new IllegalArgumentException("Vui lòng nhập lý do khóa, tối đa 255 ký tự.");
+    public boolean lock(int id,String adminEmail) {
         Map<String,Object> target=lockTarget(id,adminEmail);
         // Người thao tác là Admin ACTIVE và không được tự khóa, nên luôn còn ít nhất một Admin ACTIVE.
         if(adminEmail.equalsIgnoreCase((String) target.get("Email")))
             throw new IllegalStateException("Không thể tự khóa tài khoản của chính mình.");
         if(INACTIVE.equalsIgnoreCase((String) target.get("TrangThai"))) return false;
-        var now=clock.now();
-        accounts.updateStatus(id,INACTIVE,now);
-        accounts.insertLockNotification(id,reason.strip(),now);
+        accounts.updateStatus(id,INACTIVE,clock.now());
         return true;
     }
 

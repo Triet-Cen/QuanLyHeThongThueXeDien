@@ -2,7 +2,6 @@ package com.example.QuanLyChoThueXeDien.admin.controllers;
 
 import com.example.QuanLyChoThueXeDien.admin.repositories.AdminAccountRepository;
 import com.example.QuanLyChoThueXeDien.admin.services.AdminAccountService;
-import com.example.QuanLyChoThueXeDien.auth.entities.AccountStatus;
 import java.security.Principal;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Controller;
@@ -30,22 +29,13 @@ public class AdminAccountController {
         return "admin/account/accounts";
     }
 
-    @GetMapping("/{id}")
-    String detail(@PathVariable int id,Model model) {
-        var account=accounts.account(id);
-        model.addAttribute("a",account);
-        model.addAttribute("locked",!AccountStatus.ACTIVE.equalsIgnoreCase((String) account.get("TrangThai")));
-        model.addAttribute("openRentals",accounts.countOpenRentals(id));
-        return "admin/account/account-detail";
-    }
-
     @PostMapping("/{id}/lock")
-    String lock(@PathVariable int id,@RequestParam(defaultValue="") String reason,Principal principal,RedirectAttributes redirect) {
+    String lock(@PathVariable int id,Principal principal,RedirectAttributes redirect) {
         try {
-            redirect.addFlashAttribute("successMessage",service.lock(id,reason,principal.getName())
+            redirect.addFlashAttribute("successMessage",service.lock(id,principal.getName())
                 ? "Đã khóa tài khoản." : "Tài khoản đã bị khóa trước đó.");
         } catch(IllegalArgumentException | IllegalStateException e) { redirect.addFlashAttribute("errorMessage",e.getMessage()); }
-        return "redirect:/admin/accounts/"+id;
+        return "redirect:/admin/accounts";
     }
 
     @PostMapping("/{id}/unlock")
@@ -54,6 +44,6 @@ public class AdminAccountController {
             redirect.addFlashAttribute("successMessage",service.unlock(id,principal.getName())
                 ? "Đã mở khóa tài khoản." : "Tài khoản đã được mở khóa trước đó.");
         } catch(IllegalArgumentException e) { redirect.addFlashAttribute("errorMessage",e.getMessage()); }
-        return "redirect:/admin/accounts/"+id;
+        return "redirect:/admin/accounts";
     }
 }

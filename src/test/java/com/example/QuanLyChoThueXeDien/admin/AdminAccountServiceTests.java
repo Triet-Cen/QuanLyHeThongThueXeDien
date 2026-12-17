@@ -22,35 +22,26 @@ class AdminAccountServiceTests {
         when(repo.lockAccount(id)).thenReturn(Optional.of(Map.of("MaTK",id,"Email",email,"VaiTro",role,"TrangThai",status)));
     }
 
-    @Test void lockCustomerSetsInactiveAndNotifiesReasonWithoutTouchingRentals() {
+    @Test void lockCustomerSetsInactive() {
         target(5,"hoang@gmail.com","CUSTOMER","ACTIVE");
-        assertTrue(service.lock(5,"  Gian lận thanh toán ",ADMIN));
+        assertTrue(service.lock(5,ADMIN));
         verify(repo).updateStatus(5,"INACTIVE",now);
-        verify(repo).insertLockNotification(5,"Gian lận thanh toán",now);
-        verify(repo,never()).countOpenRentals(anyInt());
     }
 
     @Test void lockingTwiceIsNoOp() {
         target(5,"hoang@gmail.com","CUSTOMER","INACTIVE");
-        assertFalse(service.lock(5,"Lý do",ADMIN));
+        assertFalse(service.lock(5,ADMIN));
         verify(repo,never()).updateStatus(anyInt(),any(),any());
-        verify(repo,never()).insertLockNotification(anyInt(),any(),any());
     }
 
     @Test void adminCannotLockSelfSoLastActiveAdminStays() {
         target(1,ADMIN,"ADMIN","ACTIVE");
-        assertThrows(IllegalStateException.class,()->service.lock(1,"Lý do",ADMIN.toUpperCase()));
+        assertThrows(IllegalStateException.class,()->service.lock(1,ADMIN.toUpperCase()));
         verify(repo,never()).updateStatus(anyInt(),any(),any());
     }
 
-    @Test void reasonIsRequiredAndAtMost255Chars() {
-        assertThrows(IllegalArgumentException.class,()->service.lock(5,"  ",ADMIN));
-        assertThrows(IllegalArgumentException.class,()->service.lock(5,"x".repeat(256),ADMIN));
-        verify(repo,never()).lockAccount(anyInt());
-    }
-
     @Test void lockedOrNonAdminActorIsForbidden() {
-        assertThrows(ResponseStatusException.class,()->service.lock(5,"Lý do","staff@example.com"));
+        assertThrows(ResponseStatusException.class,()->service.lock(5,"staff@example.com"));
         assertThrows(ResponseStatusException.class,()->service.unlock(5,"staff@example.com"));
         verify(repo,never()).lockAccount(anyInt());
     }

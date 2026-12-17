@@ -64,7 +64,7 @@ class AdminAccountSecurityTests {
 
     @Test void customerAndStaffCannotOpenAccountAdmin() throws Exception {
         mvc.perform(get("/admin/accounts").with(user("c@x").roles("CUSTOMER"))).andExpect(status().isForbidden());
-        mvc.perform(post("/admin/accounts/5/lock").param("reason","x").with(user("s@x").roles("STAFF")).with(csrf())).andExpect(status().isForbidden());
+        mvc.perform(post("/admin/accounts/5/lock").with(user("s@x").roles("STAFF")).with(csrf())).andExpect(status().isForbidden());
         verifyNoInteractions(accounts);
     }
 
@@ -74,15 +74,28 @@ class AdminAccountSecurityTests {
             .andExpect(status().isOk()).andExpect(content().string(containsString("Không tìm thấy tài khoản phù hợp.")));
     }
 
-    @Test void detailWarnsAboutOpenRentalsBeforeLocking() throws Exception {
-        var row=new java.util.HashMap<String,Object>(java.util.Map.of("MaTK",5,"Email","hoang@gmail.com","VaiTro","CUSTOMER","TrangThai","ACTIVE","HoTen","Hoàng"));
-        for(String column : List.of("NgayTao","SoDienThoai","TenTram","TrangThaiLamViec")) row.put(column,null);
-        when(accounts.account(5)).thenReturn(row);
-        when(accounts.countOpenRentals(5)).thenReturn(2);
-        mvc.perform(get("/admin/accounts/5").with(user("admin@example.com").roles("ADMIN")))
+    java.util.Map<String,Object> row(int id,String email,String status,long openRentals) {
+        var row=new java.util.HashMap<String,Object>(java.util.Map.of("MaTK",id,"Email",email,"VaiTro","CUSTOMER","TrangThai",status,
+            "NgayTao",java.time.LocalDateTime.of(2026,12,5,9,30,15),"SoDonChuaXong",openRentals));
+        for(String column : List.of("HoTen","SoDienThoai","TenTram")) row.put(column,null);
+        return row;
+    }
+
+    @Test void listShowsLockButtonsShortDateAndOpenRentalWarning() throws Exception {
+        when(accounts.search("","","")).thenReturn(List.of(row(1,"admin@example.com","ACTIVE",0),
+            row(5,"hoang@gmail.com","ACTIVE",2),row(6,"lan@gmail.com","INACTIVE",0)));
+        mvc.perform(get("/admin/accounts").with(user("admin@example.com").roles("ADMIN")))
             .andExpect(status().isOk())
+            .andExpect(content().string(containsString(">05/12/26<")))
             .andExpect(content().string(containsString("Khách đang có 2 đơn chưa hoàn tất.")))
-            .andExpect(content().string(containsString("Khóa tài khoản")));
+            .andExpect(content().string(containsString("/admin/accounts/5/lock")))
+            .andExpect(content().string(containsString("/admin/accounts/6/unlock")))
+            .andExpect(content().string(not(containsString("/admin/accounts/1/lock"))));
+    }
+
+    @Test void lockReturnsToList() throws Exception {
+        mvc.perform(post("/admin/accounts/5/lock").with(user("admin@example.com").roles("ADMIN")).with(csrf()))
+            .andExpect(redirectedUrl("/admin/accounts"));
     }
 
     MockHttpSession failLogin(String email,boolean disabled) throws Exception {
