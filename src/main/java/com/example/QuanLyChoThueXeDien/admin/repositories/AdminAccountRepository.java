@@ -46,7 +46,10 @@ public class AdminAccountRepository {
     }
 
     public Optional<Map<String,Object>> lockAccount(int id) {
-        return db.queryForList("SELECT MaTK,Email,VaiTro,TrangThai FROM tai_khoan WHERE MaTK=:id FOR UPDATE",Map.of("id",id)).stream().findFirst();
+        return db.queryForList("""
+            SELECT a.MaTK,a.Email,a.VaiTro,a.TrangThai,n.TrangThaiLamViec
+            FROM tai_khoan a LEFT JOIN nhan_vien n ON n.MaTK=a.MaTK WHERE a.MaTK=:id FOR UPDATE
+            """,Map.of("id",id)).stream().findFirst();
     }
 
     public void updateStatus(int id,String status,LocalDateTime now) {

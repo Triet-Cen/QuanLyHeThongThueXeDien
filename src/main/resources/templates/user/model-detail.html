@@ -25,6 +25,12 @@
                 <img th:if="${!#strings.isEmpty(vehicleModel.imageUrl)}" th:src="@{${vehicleModel.imageUrl}}" th:alt="${vehicleModel.modelName}">
                 <span class="placeholder" th:if="${#strings.isEmpty(vehicleModel.imageUrl)}">Chưa có ảnh</span>
             </div>
+            <div class="detail-thumbs" role="group" aria-label="Các ảnh của mẫu xe" th:if="${#lists.size(modelImages) >= 2}">
+                <button type="button" th:each="image : ${modelImages}"
+                        th:attr="aria-pressed=${image.imageUrl == vehicleModel.imageUrl ? 'true' : 'false'}">
+                    <img th:src="@{${image.imageUrl}}" th:alt="${image.imageType.label}">
+                </button>
+            </div>
             <div class="detail-title">
                 <h1 id="vehicle-catalog-title" th:text="${vehicleModel.modelName}">Mẫu xe</h1>
                 <p class="muted" th:text="|${vehicleModel.brand} · ${vehicleModel.seatCount} chỗ|"></p>
@@ -126,6 +132,12 @@
 <th:block th:replace="~{home :: license-reminder-dialog}"></th:block>
 <script th:src="@{/js/vehicle-search.js}" defer></script>
 <script th:src="@{/js/rental-picker.js}" defer></script>
+<script>
+document.querySelectorAll(".detail-thumbs button").forEach((button, _, buttons) => button.addEventListener("click", () => {
+    document.querySelector(".detail-img img").src = button.querySelector("img").src;
+    buttons.forEach(item => item.setAttribute("aria-pressed", item === button));
+}));
+</script>
 <script>
 // Tạm tính trên trang, chỉ để tham khảo; giá chốt do server tính khi xác nhận đơn.
 (() => {

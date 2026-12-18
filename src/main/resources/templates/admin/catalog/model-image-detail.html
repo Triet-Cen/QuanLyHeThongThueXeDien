@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{admin/fragment/layout :: layout('Hình ảnh mẫu xe', 'model-images', ~{::#model-image-detail})}">
+<body>
+<section id="model-image-detail" class="admin-panel">
+    <div class="admin-panel-header">
+        <h2>Chi tiết hình ảnh mẫu xe</h2>
+        <div class="inline-actions">
+            <a class="admin-button" th:href="@{/admin/model-images/{id}/edit(id=${image.imageId})}">Sửa</a>
+            <a class="admin-button light" th:href="@{/admin/model-images}">Quay lại</a>
+        </div>
+    </div>
+
+    <div class="admin-detail-grid">
+        <div class="admin-detail-item">
+            <span>Mẫu xe</span>
+            <strong th:text="${image.vehicleModel.modelName}"></strong>
+        </div>
+        <div class="admin-detail-item">
+            <span>Loại hình ảnh</span>
+            <strong th:text="${image.imageType.label}"></strong>
+        </div>
+        <div class="admin-detail-item full">
+            <span>Đường dẫn</span>
+            <p th:text="${image.imageUrl}"></p>
+            <img class="admin-preview-image" th:src="@{${image.imageUrl}}"
+                 th:alt="|${image.vehicleModel.modelName} - ${image.imageType.label}|">
+        </div>
+    </div>
+</section>
+</body>
+</html>

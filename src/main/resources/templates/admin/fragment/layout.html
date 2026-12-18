@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title th:text="${pageTitle + ' - E-Vehicle Admin'}">E-Vehicle Admin</title>
     <link rel="stylesheet" th:href="@{/css/admin.css}">
-    <link th:if="${activePage == 'rentals' or activePage == 'maintenance' or activePage == 'accounts'}" rel="stylesheet" th:href="@{/css/admin-rentals.css}">
+    <link th:if="${activePage == 'rentals' or activePage == 'maintenance' or activePage == 'accounts' or activePage == 'staff'}" rel="stylesheet" th:href="@{/css/admin-rentals.css}">
     <link th:if="${activePage == 'maintenance'}" rel="stylesheet" th:href="@{/css/admin-maintenance.css}">
     <script sec:authorize="isAuthenticated()" th:src="@{/js/session-timeout.js}" defer></script>
 </head>
@@ -41,11 +41,12 @@
                 </a>
                 <a class="admin-nav-link" th:classappend="${activePage == 'rentals' ? 'active' : ''}" th:href="@{/admin/rentals}">Đơn thuê xe</a>
                 <a class="admin-nav-link" th:classappend="${activePage == 'accounts' ? 'active' : ''}" th:href="@{/admin/accounts}">Tài khoản</a>
+                <a class="admin-nav-link" th:classappend="${activePage == 'staff' ? 'active' : ''}" th:href="@{/admin/staff}">Nhân viên</a>
                 <a class="admin-nav-link" th:classappend="${activePage == 'maintenance' ? 'active' : ''}" th:href="@{/admin/maintenance}">Bảo trì xe</a>
             </details>
 
             <details class="admin-nav-section"
-                     th:attr="open=${activePage == 'stations' or activePage == 'categories' or activePage == 'models' ? 'open' : null}">
+                     th:attr="open=${activePage == 'stations' or activePage == 'categories' or activePage == 'models' or activePage == 'model-images' ? 'open' : null}">
                 <summary class="admin-nav-label">
                     Master Data <span class="admin-nav-caret"></span>
                 </summary>
@@ -69,6 +70,13 @@
                    th:href="@{/admin/models}">
                     <span class="admin-nav-icon">MX</span>
                     Mẫu xe
+                </a>
+
+                <a class="admin-nav-link"
+                   th:classappend="${activePage == 'model-images' ? 'active' : ''}"
+                   th:href="@{/admin/model-images}">
+                    <span class="admin-nav-icon">HA</span>
+                    Hình ảnh mẫu xe
                 </a>
 
                 <a class="admin-nav-link"

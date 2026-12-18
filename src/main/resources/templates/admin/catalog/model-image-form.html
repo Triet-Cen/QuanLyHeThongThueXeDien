@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{admin/fragment/layout :: layout('Hình ảnh mẫu xe', 'model-images', ~{::#model-image-editor})}">
+<body>
+<section id="model-image-editor" class="admin-panel">
+    <div class="admin-panel-header">
+        <h2 th:text="${imageId == null ? 'Thêm hình ảnh mẫu xe' : 'Sửa hình ảnh mẫu xe'}"></h2>
+    </div>
+
+    <p th:if="${#lists.isEmpty(vehicleModels)}">
+        Hãy <a th:href="@{/admin/models/new}">thêm mẫu xe</a> trước khi thêm hình ảnh.
+    </p>
+
+    <form class="admin-form" method="post" enctype="multipart/form-data"
+          th:object="${vehicleModelImageForm}"
+          th:action="${imageId == null}
+              ? @{/admin/model-images}
+              : @{/admin/model-images/{id}(id=${imageId})}">
+
+        <p class="admin-message error" role="alert"
+           th:each="error : ${#fields.globalErrors()}"
+           th:text="${error}"></p>
+
+        <div class="admin-form-grid">
+            <label class="admin-field">
+                <span>Mẫu xe</span>
+                <select th:field="*{modelId}" required>
+                    <option value="">Chọn mẫu xe</option>
+                    <option th:each="item : ${vehicleModels}"
+                            th:value="${item.modelId}"
+                            th:text="${item.modelName}"></option>
+                </select>
+                <small th:errors="*{modelId}"></small>
+            </label>
+
+            <label class="admin-field">
+                <span>Loại hình ảnh</span>
+                <select th:field="*{imageType}" required>
+                    <option value="">Chọn loại hình ảnh</option>
+                    <option th:each="type : ${imageTypes}"
+                            th:value="${type.name()}"
+                            th:text="${type.label}"></option>
+                </select>
+                <small th:errors="*{imageType}"></small>
+            </label>
+
+            <label class="admin-field">
+                <span>Tải ảnh lên</span>
+                <!-- File vượt giới hạn multipart bị chặn trước controller nên báo lỗi ngay tại trình duyệt. -->
+                <input type="file" name="imageFile" accept="image/jpeg,image/png"
+                       onchange="this.setCustomValidity(this.files[0]?.size > 5 * 1024 * 1024 ? 'Ảnh mẫu xe tối đa 5 MB.' : ''); this.reportValidity()">
+                <small class="admin-help-text">JPEG hoặc PNG, tối đa 5 MB. Nếu chọn file thì bỏ qua ô đường dẫn.</small>
+                <small th:errors="*{imageFile}"></small>
+            </label>
+
+            <label class="admin-field">
+                <span>Hoặc đường dẫn ảnh có sẵn</span>
+                <input type="text" th:field="*{imageUrl}" maxlength="2048"
+                       placeholder="/images/vehicles/vinfast-vf6.png">
+                <small class="admin-help-text">Phải bắt đầu bằng /images/.</small>
+                <small th:errors="*{imageUrl}"></small>
+            </label>
+
+            <div class="admin-field full" th:if="${currentImage != null}">
+                <span>Ảnh hiện tại (giữ nguyên nếu không chọn ảnh mới)</span>
+                <img class="admin-preview-image" th:src="@{${currentImage.imageUrl}}" alt="Ảnh hiện tại">
+            </div>
+        </div>
+
+        <div class="inline-actions">
+            <button class="admin-button" type="submit"
+                    th:disabled="${#lists.isEmpty(vehicleModels)}">Lưu</button>
+            <a class="admin-button light" th:href="@{/admin/model-images}">Quay lại</a>
+        </div>
+    </form>
+</section>
+</body>
+</html>

@@ -18,6 +18,7 @@
             <thead>
             <tr>
                 <th>Mã mẫu</th>
+                <th>Ảnh</th>
                 <th>Tên mẫu xe</th>
                 <th>Hãng xe</th>
                 <th>Số chỗ</th>
@@ -29,6 +30,11 @@
             <tbody>
             <tr th:each="item : ${vehicleModels}">
                 <td th:text="|MX${item.modelId}|"></td>
+                <td>
+                    <img class="admin-thumb" loading="lazy" th:if="${!#strings.isEmpty(item.imageUrl)}"
+                         th:src="@{${item.imageUrl}}" th:alt="${item.modelName}">
+                    <span th:if="${#strings.isEmpty(item.imageUrl)}">—</span>
+                </td>
                 <td th:text="${item.modelName}"></td>
                 <td th:text="${item.brand}"></td>
                 <td th:text="${item.seatCount}"></td>
@@ -38,6 +44,8 @@
                     <div class="inline-actions">
                         <a class="admin-button light"
                            th:href="@{/admin/models/{id}/edit(id=${item.modelId})}">Sửa</a>
+                        <a class="admin-button light"
+                           th:href="@{/admin/model-images(modelId=${item.modelId})}">Ảnh</a>
                         <form class="inline-form" method="post"
                               th:action="@{/admin/models/{id}/visibility(id=${item.modelId})}">
                             <input type="hidden" name="visible"
@@ -49,7 +57,7 @@
                 </td>
             </tr>
             <tr th:if="${#lists.isEmpty(vehicleModels)}">
-                <td colspan="7">Chưa có mẫu xe nào.</td>
+                <td colspan="8">Chưa có mẫu xe nào.</td>
             </tr>
             </tbody>
         </table>

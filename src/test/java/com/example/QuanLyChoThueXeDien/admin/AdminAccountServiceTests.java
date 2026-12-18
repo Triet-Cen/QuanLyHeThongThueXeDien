@@ -59,4 +59,12 @@ class AdminAccountServiceTests {
         assertFalse(service.unlock(6,ADMIN));
         verify(repo,never()).updateStatus(eq(6),any(),any());
     }
+
+    @Test void unlockingResignedStaffIsBlocked() {
+        when(repo.lockAccount(8)).thenReturn(Optional.of(Map.of("MaTK",8,"Email","nv@example.com","VaiTro","STAFF",
+            "TrangThai","INACTIVE","TrangThaiLamViec","INACTIVE")));
+        var error=assertThrows(IllegalStateException.class,()->service.unlock(8,ADMIN));
+        assertEquals("Nhân viên đã nghỉ việc, mở lại ở trang Nhân viên.",error.getMessage());
+        verify(repo,never()).updateStatus(anyInt(),any(),any());
+    }
 }

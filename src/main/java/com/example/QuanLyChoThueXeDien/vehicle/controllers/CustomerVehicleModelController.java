@@ -2,6 +2,7 @@ package com.example.QuanLyChoThueXeDien.vehicle.controllers;
 
 
 import com.example.QuanLyChoThueXeDien.VehicleModel.entities.VehicleModel;
+import com.example.QuanLyChoThueXeDien.VehicleModel.services.VehicleModelImageService;
 import com.example.QuanLyChoThueXeDien.VehicleModel.services.VehicleModelService;
 import com.example.QuanLyChoThueXeDien.pricing.services.RentalQuoteService;
 import com.example.QuanLyChoThueXeDien.search.services.VehicleSearchService;
@@ -25,16 +26,19 @@ public class CustomerVehicleModelController {
     private final VehicleService vehicleService;
     private final VehicleSearchService searchService;
     private final RentalQuoteService rentalQuoteService;
+    private final VehicleModelImageService imageService;
 
 
     public CustomerVehicleModelController(VehicleModelService modelService,
                                           VehicleService vehicleService,
                                           VehicleSearchService searchService,
-                                          RentalQuoteService rentalQuoteService) {
+                                          RentalQuoteService rentalQuoteService,
+                                          VehicleModelImageService imageService) {
         this.modelService = modelService;
         this.vehicleService = vehicleService;
         this.searchService = searchService;
         this.rentalQuoteService = rentalQuoteService;
+        this.imageService = imageService;
     }
 
     @GetMapping("/models/{id}")
@@ -57,6 +61,7 @@ public class CustomerVehicleModelController {
 
         model.addAttribute("email", principal == null ? null : principal.getName());
         model.addAttribute("vehicleModel", vehicleModel);
+        model.addAttribute("modelImages", imageService.findByModel(id));
         var vehicles = vehicleService.findByModelId(id);
         model.addAttribute("vehicles", vehicles);
         model.addAttribute("readyByStation", vehicles.stream()

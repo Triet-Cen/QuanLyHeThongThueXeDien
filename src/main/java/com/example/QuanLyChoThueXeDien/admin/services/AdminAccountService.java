@@ -34,6 +34,9 @@ public class AdminAccountService {
     public boolean unlock(int id,String adminEmail) {
         Map<String,Object> target=lockTarget(id,adminEmail);
         if(ACTIVE.equalsIgnoreCase((String) target.get("TrangThai"))) return false;
+        String workStatus=(String) target.get("TrangThaiLamViec");
+        if("STAFF".equalsIgnoreCase((String) target.get("VaiTro")) && workStatus!=null && !ACTIVE.equalsIgnoreCase(workStatus))
+            throw new IllegalStateException("Nhân viên đã nghỉ việc, mở lại ở trang Nhân viên.");
         accounts.updateStatus(id,ACTIVE,clock.now());
         return true;
     }

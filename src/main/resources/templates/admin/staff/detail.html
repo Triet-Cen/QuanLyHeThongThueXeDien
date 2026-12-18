@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" th:replace="~{admin/fragment/layout :: layout('Nhân viên','staff',~{::#staff-detail})}">
+<body><section id="staff-detail" class="rental-workspace" th:with="working=${#strings.equalsIgnoreCase(staff.TrangThaiLamViec,'ACTIVE')}">
+<header class="work-heading"><h2 th:text="|NV${staff.MaNV} - ${staff.HoTen}|"></h2><a th:href="@{/admin/staff}">Về danh sách</a></header>
+<div class="admin-message success" role="status" th:if="${successMessage != null}" th:text="${successMessage}"></div>
+<div class="detail-grid">
+<div class="work-card"><h3>Thông tin</h3><dl class="detail-facts">
+<dt>Email</dt><dd th:text="${staff.Email}"></dd>
+<dt>Số điện thoại</dt><dd th:text="${staff.SoDienThoai}"></dd>
+<dt>Trạm</dt><dd th:text="${staff.TenTram}"></dd>
+<dt>Làm việc</dt><dd th:text="${working ? 'Đang làm việc' : 'Đã nghỉ việc'}"></dd>
+<dt>Tài khoản</dt><dd th:text="${#strings.equalsIgnoreCase(staff.TrangThai,'ACTIVE') ? 'Đang hoạt động' : 'Đã khóa'}"></dd>
+<dt>Ngày tạo</dt><dd th:text="${#temporals.format(staff.NgayTao,'dd/MM/yy')}"></dd>
+</dl></div>
+<div class="work-card"><h3>Chứng từ đã lập</h3><dl class="detail-facts">
+<dt>Biên bản giao xe</dt><dd th:text="${documents.SoBienBanGiao}"></dd>
+<dt>Biên bản trả xe</dt><dd th:text="${documents.SoBienBanTra}"></dd>
+<dt>GPLX đã xác minh</dt><dd th:text="${documents.SoGPLX}"></dd>
+</dl></div>
+</div>
+<div class="filter-actions"><a class="admin-button light" th:href="@{/admin/staff/{id}/edit(id=${staff.MaNV})}">Sửa</a>
+<form th:if="${working}" method="post" th:action="@{/admin/staff/{id}/resign(id=${staff.MaNV})}"
+      onsubmit="return confirm('Cho nhân viên này nghỉ việc? Tài khoản sẽ bị khóa ngay.')"><button class="danger-button">Cho nghỉ việc</button></form>
+<form th:unless="${working}" method="post" th:action="@{/admin/staff/{id}/reinstate(id=${staff.MaNV})}"
+      onsubmit="return confirm('Nhận nhân viên làm việc lại và mở khóa tài khoản?')"><button class="admin-button">Nhận lại làm việc</button></form></div>
+</section></body></html>

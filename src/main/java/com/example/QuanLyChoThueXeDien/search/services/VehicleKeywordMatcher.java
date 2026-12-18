@@ -10,7 +10,7 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Tìm mẫu xe bằng từ khóa tự do: bỏ dấu, hiểu "N chỗ", đổi từ đồng nghĩa về từ chuẩn. Không đụng DB. */
+
 public final class VehicleKeywordMatcher {
 
     // shortcut: từ điển đồng nghĩa viết cứng trong code; khi cần admin tự thêm từ thì mới chuyển sang bảng DB.

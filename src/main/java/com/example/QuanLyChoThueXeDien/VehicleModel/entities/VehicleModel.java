@@ -38,6 +38,10 @@ public class VehicleModel {
         this.modelStatus = modelStatus;
     }
 
+    public void changeImage(String imageUrl) {
+        this.imageUrl = imageUrl;
+    }
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "MaLoaiXe", nullable = false)
     private VehicleCategory category;

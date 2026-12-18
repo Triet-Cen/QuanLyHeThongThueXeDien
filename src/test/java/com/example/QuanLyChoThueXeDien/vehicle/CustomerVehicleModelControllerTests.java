@@ -1,6 +1,7 @@
 package com.example.QuanLyChoThueXeDien.vehicle;
 
 import com.example.QuanLyChoThueXeDien.VehicleModel.entities.VehicleModel;
+import com.example.QuanLyChoThueXeDien.VehicleModel.services.VehicleModelImageService;
 import com.example.QuanLyChoThueXeDien.VehicleModel.services.VehicleModelService;
 import com.example.QuanLyChoThueXeDien.category.entities.VehicleCategory;
 import com.example.QuanLyChoThueXeDien.pricing.services.RentalQuoteService;
@@ -36,6 +37,7 @@ class CustomerVehicleModelControllerTests {
     VehicleService vehicles = mock(VehicleService.class);
     VehicleSearchService search = mock(VehicleSearchService.class);
     RentalQuoteService quotes = mock(RentalQuoteService.class);
+    VehicleModelImageService images = mock(VehicleModelImageService.class);
     MockMvc mvc;
     Station station = new Station();
 
@@ -71,7 +73,7 @@ class CustomerVehicleModelControllerTests {
         var views = new ThymeleafViewResolver();
         views.setTemplateEngine(engine);
         views.setCharacterEncoding("UTF-8");
-        mvc = MockMvcBuilders.standaloneSetup(new CustomerVehicleModelController(models, vehicles, search, quotes))
+        mvc = MockMvcBuilders.standaloneSetup(new CustomerVehicleModelController(models, vehicles, search, quotes, images))
                 .setViewResolvers(views).build();
     }
 

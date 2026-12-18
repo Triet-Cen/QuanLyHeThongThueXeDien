@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" th:replace="~{admin/fragment/layout :: layout('Nhân viên','staff',~{::#staff-list})}">
+<body><section id="staff-list" class="rental-workspace">
+<header class="work-heading"><div><h2>Danh sách nhân viên</h2><small th:text="|${staffList.size()} nhân viên|"></small></div>
+<a class="admin-button light" th:href="@{/admin/staff/new}">Thêm nhân viên</a></header>
+<div class="admin-message success" role="status" th:if="${successMessage != null}" th:text="${successMessage}"></div>
+<div class="admin-message error" role="alert" th:if="${errorMessage != null}" th:text="${errorMessage}"></div>
+<form class="work-card filters" method="get" th:action="@{/admin/staff}">
+<label>Tìm nhân viên <input type="search" name="keyword" placeholder="Email, họ tên, số điện thoại…" th:value="${param.keyword}"></label>
+<label>Trạm <select name="stationId"><option value="">Tất cả</option><option th:each="s : ${stations}" th:value="${s.MaTram}" th:text="${s.TenTram}" th:selected="${param.stationId != null and param.stationId[0]==s.MaTram.toString()}"></option></select></label>
+<label>Trạng thái làm việc <select name="workStatus"><option value="">Tất cả</option>
+<option value="ACTIVE" th:selected="${param.workStatus != null and param.workStatus[0]=='ACTIVE'}">Đang làm việc</option>
+<option value="INACTIVE" th:selected="${param.workStatus != null and param.workStatus[0]=='INACTIVE'}">Đã nghỉ việc</option></select></label>
+<div class="filter-actions"><button class="admin-button">Lọc</button> <a th:href="@{/admin/staff}">Xóa bộ lọc</a></div></form>
+<p class="empty-state" th:if="${staffList.empty}">Không tìm thấy nhân viên phù hợp.</p>
+<div class="work-card table-card admin-table-wrap" th:unless="${staffList.empty}"><table class="admin-table">
+<thead><tr><th>Mã NV</th><th>Họ tên</th><th>Email</th><th>Trạm</th><th>Làm việc</th><th>Tài khoản</th><th></th></tr></thead>
+<tbody><tr th:each="n : ${staffList}">
+<td th:text="|NV${n.MaNV}|"></td>
+<td><strong th:text="${n.HoTen}"></strong><small th:text="${n.SoDienThoai}"></small></td>
+<td th:text="${n.Email}"></td>
+<td th:text="${n.TenTram}"></td>
+<td><span class="status-chip" th:text="${#strings.equalsIgnoreCase(n.TrangThaiLamViec,'ACTIVE') ? 'Đang làm việc' : 'Đã nghỉ việc'}"></span></td>
+<td><span class="status-chip" th:text="${#strings.equalsIgnoreCase(n.TrangThai,'ACTIVE') ? 'Đang hoạt động' : 'Đã khóa'}"></span></td>
+<td><div class="inline-actions"><a class="admin-button light" th:href="@{/admin/staff/{id}(id=${n.MaNV})}">Xem</a>
+<a class="admin-button light" th:href="@{/admin/staff/{id}/edit(id=${n.MaNV})}">Sửa</a></div></td>
+</tr></tbody></table></div>
+</section></body></html>

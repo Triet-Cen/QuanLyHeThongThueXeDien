@@ -43,7 +43,7 @@ public class AdminAccountController {
         try {
             redirect.addFlashAttribute("successMessage",service.unlock(id,principal.getName())
                 ? "Đã mở khóa tài khoản." : "Tài khoản đã được mở khóa trước đó.");
-        } catch(IllegalArgumentException e) { redirect.addFlashAttribute("errorMessage",e.getMessage()); }
+        } catch(IllegalArgumentException | IllegalStateException e) { redirect.addFlashAttribute("errorMessage",e.getMessage()); }
         return "redirect:/admin/accounts";
     }
 }

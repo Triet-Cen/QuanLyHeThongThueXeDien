@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org" th:replace="~{admin/fragment/layout :: layout('Nhân viên','staff',~{::#staff-editor})}">
+<body><section id="staff-editor" class="rental-workspace">
+<header class="work-heading"><h2 th:text="${staff == null ? 'Thêm nhân viên' : 'Sửa nhân viên NV' + staff.MaNV}"></h2></header>
+<form class="work-card admin-form" method="post" th:object="${staffForm}"
+      th:action="${staff == null} ? @{/admin/staff} : @{/admin/staff/{id}(id=${staff?.MaNV})}">
+<p class="admin-message error" role="alert" th:each="error : ${#fields.globalErrors()}" th:text="${error}"></p>
+<div class="admin-form-grid">
+<th:block th:if="${staff == null}">
+<label>Email <input type="email" th:field="*{email}" maxlength="50" autocomplete="off" required><small th:errors="*{email}"></small></label>
+<label>Mật khẩu <input type="password" th:field="*{password}" minlength="8" maxlength="50" autocomplete="new-password" required><small th:errors="*{password}"></small></label>
+<label>Xác nhận mật khẩu <input type="password" th:field="*{confirmPassword}" minlength="8" maxlength="50" autocomplete="new-password" required><small th:errors="*{confirmPassword}"></small></label>
+</th:block>
+<label th:if="${staff != null}">Email <input type="email" th:value="${staff.Email}" readonly><small>Email đăng nhập không đổi được.</small></label>
+<label>Họ tên <input type="text" th:field="*{fullName}" minlength="3" maxlength="255" required><small th:errors="*{fullName}"></small></label>
+<label>Số điện thoại <input type="tel" th:field="*{phone}" pattern="0[0-9]{9}" title="10 chữ số, bắt đầu bằng 0" required><small th:errors="*{phone}"></small></label>
+<label>Trạm <select th:field="*{stationId}" required><option value="">Chọn trạm</option>
+<option th:each="s : ${stations}" th:value="${s.MaTram}" th:text="${s.TenTram}"></option></select><small th:errors="*{stationId}"></small></label>
+</div>
+<div class="filter-actions"><button class="admin-button">Lưu</button> <a th:href="@{/admin/staff}">Quay lại</a></div>
+</form>
+</section></body></html>
