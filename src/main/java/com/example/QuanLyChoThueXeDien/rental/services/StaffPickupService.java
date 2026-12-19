@@ -233,6 +233,8 @@ public class StaffPickupService {
         LocalDateTime now = clock.now();
 
         requireWaitingForPickup(rental);
+        if (now.isBefore(rental.getStartAt().plusHours(2)))
+            throw new IllegalArgumentException("Chỉ đánh dấu No Show khi khách quá 2 giờ kể từ giờ nhận xe.");
         vehicleStatuses.recalculateVehicleStatus(rental.getVehicle(), rental.getRentalId());
 
         rental.setStatus("NO_SHOW");

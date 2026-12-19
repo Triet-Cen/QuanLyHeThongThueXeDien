@@ -197,6 +197,18 @@ class StaffPickupHandoverTests {
         assertEquals(DrivingLicense.UNVERIFIED, license.getVerificationStatus());
     }
 
+    @Test void noShowOnlyAfterTwoHoursFromPickupAndFreesVehicle() {
+        rental.setStartAt(now.minusHours(2).plusMinutes(1));
+        assertThrows(IllegalArgumentException.class, () -> service.markNoShow("staff", 123));
+        assertEquals("BOOKED", rental.getStatus());
+        assertEquals("Booked", rental.getVehicle().getVehicleStatus());
+
+        rental.setStartAt(now.minusHours(2));
+        service.markNoShow("staff", 123);
+        assertEquals("NO_SHOW", rental.getStatus());
+        assertEquals("Available", rental.getVehicle().getVehicleStatus());
+    }
+
     private void confirm() {
         new TransactionTemplate(transactions).executeWithoutResult(status -> service.confirm("staff", 123, List.of(), form));
     }

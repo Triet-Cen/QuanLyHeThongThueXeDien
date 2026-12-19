@@ -402,6 +402,23 @@ class BookingDatabaseIT {
                 refunds.request(fixture.a(),rentalId,"Test","0001","Customer","Fixture")));
         }
 
+        @Test void customerCancellingWithinFourHoursLosesRentalFee() {
+            assertEquals("00",payments.handleIpn(callback));
+            clock.instant.set(start.minusHours(4).atZone(RentalClock.ZONE).toInstant());
+            service.cancel(fixture.a(),rentalId);
+            assertEquals("CANCELLED",db.queryForObject("SELECT TrangThaiDon FROM don_thue_xe WHERE MaDonThue=?",String.class,rentalId));
+            assertTrue(new RentalRefundService(null,db,new RentalClock(clock)).customerView(fixture.a(),rentalId).isEmpty());
+        }
+
+        @Test void customerCancellingBeforeFourHoursGetsFullRefund() {
+            assertEquals("00",payments.handleIpn(callback));
+            clock.instant.set(start.minusHours(4).minusMinutes(1).atZone(RentalClock.ZONE).toInstant());
+            service.cancel(fixture.a(),rentalId);
+            var refund=new RentalRefundService(null,db,new RentalClock(clock)).customerView(fixture.a(),rentalId);
+            assertEquals(0,db.queryForObject("SELECT SoTien FROM giao_dich_thanh_toan WHERE MaDonThue=? AND TrangThaiGD='SUCCESS'",
+                java.math.BigDecimal.class,rentalId).compareTo((java.math.BigDecimal)refund.get("amount")));
+        }
+
         @Test void ar05_07_08_readPaidRentalWithSnapshot() {
             var repo=new com.example.QuanLyChoThueXeDien.rental.repositories.AdminRentalRepository(
                 new org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate(db));

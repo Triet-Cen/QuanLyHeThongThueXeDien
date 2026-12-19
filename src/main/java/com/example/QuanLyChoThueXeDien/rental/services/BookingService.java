@@ -151,8 +151,8 @@ public class BookingService {
             record(rental, previous, expired || actor == null ? null : actor.getAccountId(),
                 expired ? "PAYMENT_TIMEOUT" : "CUSTOMER_CANCELLED", now);
         } else if (cancel && "BOOKED".equalsIgnoreCase(rental.getStatus())) {
-            boolean beforePickup = now.isBefore(rental.getStartAt());
-            cancelBooked(rental, actor, beforePickup ? "BR39" : "XN01: cần xác định quyền hoàn", now);
+            boolean refundable = now.isBefore(rental.getStartAt().minusHours(4));
+            cancelBooked(rental, actor, refundable ? "BR39" : "Hủy trong vòng 4 giờ trước giờ nhận – không hoàn tiền thuê", now);
         } else if (cancel && !"CANCELLED".equalsIgnoreCase(rental.getStatus())) {
             throw new IllegalArgumentException("Chỉ được hủy đơn đang chờ thanh toán.");
         }
@@ -161,11 +161,7 @@ public class BookingService {
         return rental;
     }
 
-    /**
-     * BR41: không điều phối xe thay. Đã đến giờ nhận mà xe không giao được (bảo trì, đơn trước chưa trả)
-     * thì Admin hủy đơn và tạo hồ sơ hoàn 100% tiền thuê đã thanh toán. Đơn đã hủy thì bỏ qua.
-     * Trả về số tiền hoàn đã tạo hồ sơ; rỗng nếu đơn đã hủy trước đó hoặc không tìm thấy giao dịch gốc.
-     */
+
     @Transactional
     public Optional<BigDecimal> cancelByCompany(String email, int id, String reason) {
         Account actor = accounts.findByEmail(email).orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN));

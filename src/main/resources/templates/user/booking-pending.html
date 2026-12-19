@@ -105,7 +105,7 @@
         <ul>
             <li>Bạn mất lịch xe này và khách khác có thể đặt ngay.</li>
             <li>Muốn thuê lại, bạn phải đặt đơn mới theo giá lúc đó.</li>
-            <li th:if="${booked}" th:text="|Hủy trước giờ nhận xe (${#temporals.format(rental.startAt, 'HH:mm dd/MM/yyyy')}) được hoàn tiền thuê theo chính sách. Quá giờ này, việc hoàn tiền phải chờ cửa hàng xem xét.|"></li>
+            <li th:if="${booked}" th:text="|Hủy trước ${#temporals.format(rental.startAt.minusHours(4), 'HH:mm dd/MM/yyyy')} (4 giờ trước giờ nhận xe) được hoàn 100% tiền thuê đã thanh toán. Hủy sau mốc này sẽ mất toàn bộ tiền thuê.|"></li>
         </ul>
     </div>
     <div class="modal-actions">

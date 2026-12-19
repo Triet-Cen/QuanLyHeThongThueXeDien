@@ -134,6 +134,8 @@
                                     <button type="button"
                                             class="btn btn-danger"
                                             data-pickup-action="no-show"
+                                            th:disabled="${r.startAt.plusHours(2).isAfter(#temporals.createNow())}"
+                                            th:title="${r.startAt.plusHours(2).isAfter(#temporals.createNow()) ? 'Chỉ đánh dấu No Show sau 2 giờ kể từ giờ nhận xe' : null}"
                                             th:attr="data-rental-id=${r.rentalId}">
                                         No Show
                                     </button>
@@ -295,6 +297,8 @@
                         <button type="button"
                                 class="btn btn-danger"
                                 data-pickup-action="no-show"
+                                th:disabled="${r.startAt.plusHours(2).isAfter(#temporals.createNow())}"
+                                th:title="${r.startAt.plusHours(2).isAfter(#temporals.createNow()) ? 'Chỉ đánh dấu No Show sau 2 giờ kể từ giờ nhận xe' : null}"
                                 th:attr="data-rental-id=${r.rentalId}">
                             Mark No Show
                         </button>
