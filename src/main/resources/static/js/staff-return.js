@@ -1,6 +1,5 @@
 document.addEventListener('DOMContentLoaded', () => {
     wireDamageToggle();
-    wireNoPhotoDialog();
     wireCashDialog();
     wireCompleteConfirm();
 });
@@ -27,34 +26,6 @@ function wireDamageToggle() {
     };
     condition.addEventListener('change', sync);
     sync();
-}
-
-// Q2: thiếu ảnh thì hỏi lại; server vẫn kiểm cờ confirmNoPhoto.
-function wireNoPhotoDialog() {
-    const form = document.getElementById('return-form');
-    const dialog = document.getElementById('no-photo-dialog');
-    if (!form || !dialog) {
-        return;
-    }
-    const images = document.getElementById('return-images');
-    const confirmNoPhoto = document.getElementById('confirm-no-photo');
-
-    form.addEventListener('submit', (event) => {
-        if (images.files.length > 0 || confirmNoPhoto.value === 'true') {
-            return;
-        }
-        event.preventDefault();
-        dialog.showModal();
-    });
-    document.getElementById('no-photo-back').addEventListener('click', () => {
-        dialog.close();
-        images.focus();
-    });
-    document.getElementById('no-photo-continue').addEventListener('click', () => {
-        confirmNoPhoto.value = 'true';
-        dialog.close();
-        form.requestSubmit();
-    });
 }
 
 // Thu tiền mặt: hỏi xác nhận kèm số tiền trước khi gửi.

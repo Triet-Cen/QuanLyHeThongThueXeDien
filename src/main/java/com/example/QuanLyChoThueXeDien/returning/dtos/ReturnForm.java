@@ -20,7 +20,6 @@ public class ReturnForm {
     private BigDecimal batteryLevel;
     private String vehicleCondition;
     private String notes;
-    private boolean confirmNoPhoto;
     private String damageSeverity;   // LOW | MEDIUM | HIGH, chỉ khi DAMAGED
     private BigDecimal damageFee;     // đồng, >= 0, chỉ khi DAMAGED
 

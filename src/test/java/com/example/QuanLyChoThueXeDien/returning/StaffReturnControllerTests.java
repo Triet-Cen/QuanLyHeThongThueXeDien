@@ -54,7 +54,7 @@ class StaffReturnControllerTests {
     }
 
     @Test
-    void pageRendersReceiveFormWithReturnTimeAndNoPhotoDialog() throws Exception {
+    void pageRendersReceiveFormWithReturnTimeAndRequiredPhotos() throws Exception {
         when(clock.now()).thenReturn(now);
         when(service.search("staff", "")).thenReturn(List.of(rental().overdue(true).build()));
         when(service.detail("staff", 123)).thenReturn(rental().build());
@@ -64,8 +64,8 @@ class StaffReturnControllerTests {
                 .andExpect(content().string(containsString("Quá giờ trả")))
                 .andExpect(content().string(containsString("value=\"2026-12-07T13:05\"")))
                 .andExpect(content().string(containsString("200.000đ")))
-                .andExpect(content().string(containsString("no-photo-dialog")))
-                .andExpect(content().string(containsString("Vẫn xác nhận")));
+                .andExpect(content().string(containsString("multiple required")))
+                .andExpect(content().string(not(containsString("Vẫn xác nhận"))));
     }
 
     @Test
@@ -89,13 +89,12 @@ class StaffReturnControllerTests {
 
         mvc.perform(multipart("/staff/returns/123/receive").principal(() -> "staff")
                         .param("returnedAt", "2026-12-07T10:30").param("batteryLevel", "85")
-                        .param("vehicleCondition", "NORMAL").param("confirmNoPhoto", "true"))
+                        .param("vehicleCondition", "NORMAL"))
                 .andExpect(status().is3xxRedirection())
                 .andExpect(flash().attributeExists("successMessage"));
 
         verify(service).receive(eq("staff"), eq(123), argThat(form ->
-                LocalDateTime.of(2026, 12, 7, 10, 30).equals(form.getReturnedAt())
-                        && form.isConfirmNoPhoto()), any());
+                LocalDateTime.of(2026, 12, 7, 10, 30).equals(form.getReturnedAt())), any());
     }
 
     @Test

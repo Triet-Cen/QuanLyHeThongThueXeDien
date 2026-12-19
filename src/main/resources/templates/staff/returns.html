@@ -207,7 +207,6 @@
                       method="post" enctype="multipart/form-data"
                       th:action="@{/staff/returns/{id}/receive(id=${d.rentalId})}">
                     <input type="hidden" name="query" th:value="${query}">
-                    <input type="hidden" id="confirm-no-photo" name="confirmNoPhoto" value="false">
 
                     <div class="rt-form-row">
                         <label for="return-time">Thời gian trả thực tế</label>
@@ -255,8 +254,8 @@
                     <div class="rt-form-row">
                         <label for="return-images">Ảnh trả xe</label>
                         <input type="file" id="return-images" name="returnImages"
-                               accept="image/jpeg,image/png,image/webp" multiple>
-                        <p class="rt-hint">Tối đa 10 ảnh, mỗi ảnh 5 MiB.</p>
+                               accept="image/jpeg,image/png,image/webp" multiple required>
+                        <p class="rt-hint">Bắt buộc ít nhất 1 ảnh. Tối đa 10 ảnh, mỗi ảnh 5 MiB.</p>
                     </div>
 
                     <button type="submit" class="btn btn-primary rt-submit">Xác nhận tiếp nhận xe</button>
@@ -264,19 +263,6 @@
             </aside>
         </div>
     </div>
-
-    <!-- Q2: thiếu ảnh thì hỏi lại; server vẫn kiểm tra cờ confirmNoPhoto. -->
-    <dialog id="no-photo-dialog" class="pickup-modal"
-            aria-labelledby="no-photo-title" aria-describedby="no-photo-description">
-        <div class="modal-heading">
-            <h2 id="no-photo-title">Bạn muốn xác nhận?</h2>
-        </div>
-        <p id="no-photo-description">Ảnh trả xe hiện chưa có.</p>
-        <div class="modal-actions">
-            <button type="button" class="btn btn-light" id="no-photo-back">Quay lại thêm ảnh</button>
-            <button type="button" class="btn btn-primary" id="no-photo-continue">Vẫn xác nhận</button>
-        </div>
-    </dialog>
 
     <!-- Xác nhận đã nhận đủ tiền mặt trước khi ghi nhận. -->
     <dialog id="cash-dialog" class="pickup-modal"

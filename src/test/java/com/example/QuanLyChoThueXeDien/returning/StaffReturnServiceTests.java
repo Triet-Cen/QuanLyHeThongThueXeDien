@@ -21,7 +21,9 @@ import com.example.QuanLyChoThueXeDien.maintenance.services.MaintenanceNotificat
 import com.example.QuanLyChoThueXeDien.vehicle.repositories.VehicleRepository;
 import com.example.QuanLyChoThueXeDien.vehicle.service.VehicleStatusService;
 import jakarta.persistence.EntityManager;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.junit.jupiter.api.Test;
 
 import com.example.QuanLyChoThueXeDien.payment.services.PaymentService;
@@ -97,7 +99,13 @@ class StaffReturnServiceTests {
         form.setReturnedAt(due);
         form.setBatteryLevel(new BigDecimal("90"));
         form.setVehicleCondition(ReturningReport.NORMAL);
-        form.setConfirmNoPhoto(true);
+        when(images.uploadImages(eq(123), any())).thenReturn(List.of("return-images/don-123/a"));
+        TransactionSynchronizationManager.initSynchronization();
+    }
+
+    @AfterEach
+    void clearSynchronization() {
+        TransactionSynchronizationManager.clearSynchronization();
     }
 
     private boolean receive() {
@@ -198,8 +206,8 @@ class StaffReturnServiceTests {
     }
 
     @Test
-    void missingPhotoWithoutConfirmationSavesNothing() {
-        form.setConfirmNoPhoto(false);
+    void missingPhotoSavesNothing() {
+        when(images.uploadImages(eq(123), any())).thenReturn(List.of());
         assertThrows(IllegalArgumentException.class, this::receive);
         verify(em, never()).persist(any());
     }

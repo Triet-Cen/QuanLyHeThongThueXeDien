@@ -135,7 +135,7 @@ public class StaffReturnService {
             throw new IllegalArgumentException("Giờ trả không được trước giờ giao xe.");
         }
 
-        String imageFolder = uploadReturnImages(rentalId, files, form.isConfirmNoPhoto());
+        String imageFolder = uploadReturnImages(rentalId, files);
         ReturningReport report = saveReport(rental, staff, form, returnedAt, imageFolder);
 
         // Xe hư hỏng: lập sự cố để gắn vào phí hư hỏng và phiếu bảo trì.
@@ -263,15 +263,10 @@ public class StaffReturnService {
 
     // ==================== ẢNH VÀ BIÊN BẢN ====================
 
-    // Q2: không ảnh thì phải có xác nhận của Staff; khi đó lưu NULL, không dùng URL giả.
-    private String uploadReturnImages(Integer rentalId, List<MultipartFile> files, boolean confirmNoPhoto) {
+    private String uploadReturnImages(Integer rentalId, List<MultipartFile> files) {
         List<String> uploadedIds = images.uploadImages(rentalId, files);
         if (uploadedIds.isEmpty()) {
-            if (!confirmNoPhoto) {
-                throw new IllegalArgumentException(
-                        "Ảnh trả xe hiện chưa có. Hãy thêm ảnh hoặc xác nhận tiếp nhận không ảnh.");
-            }
-            return null;
+            throw new IllegalArgumentException("Vui lòng thêm ít nhất một ảnh trả xe.");
         }
 
         // Lưu DB lỗi thì dọn ảnh vừa upload, giống luồng giao xe.
