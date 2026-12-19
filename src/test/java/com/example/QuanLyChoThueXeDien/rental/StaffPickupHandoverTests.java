@@ -274,6 +274,20 @@ class StaffPickupHandoverTests {
         verify(images, never()).deleteImages(any());
     }
 
+    @Test void freeRentalWithoutPaymentCanBeHandedOver() {
+        rental.setTotalAmount(BigDecimal.ZERO);
+        when(payments.isRentalPaid(123)).thenReturn(false);
+        confirm();
+        assertEquals("RENTED", rental.getStatus());
+    }
+
+    @Test void paidCheckStillBlocksNonFreeRental() {
+        rental.setTotalAmount(new BigDecimal("1200000"));
+        when(payments.isRentalPaid(123)).thenReturn(false);
+        assertThrows(IllegalArgumentException.class, this::confirm);
+        assertEquals("BOOKED", rental.getStatus());
+    }
+
     @Test void failedReportInsertRollsBackAndCleansOnlyUploadedImages() {
         doThrow(new DataIntegrityViolationException("Test report insert failure")).when(em).persist(isA(HandoverReport.class));
         doAnswer(call -> { assertEquals(1, transactions.rollbacks); return null; }).when(images).deleteImages(uploadedIds);

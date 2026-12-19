@@ -93,6 +93,9 @@ class BookingServiceTests {
         assertEquals("BOOKED", r.getStatus()); assertEquals(0, r.getTotalAmount().signum());
         verify(coupon).consumeReservedUse(); verify(vehicleStatuses).recalculateVehicleStatus(vehicle, null);
         verify(em, times(2)).persist(any(RentalHistory.class));
+        var notification = org.mockito.ArgumentCaptor.forClass(BookingNotification.class);
+        verify(em).persist(notification.capture());
+        assertEquals("Đặt xe thành công", org.springframework.test.util.ReflectionTestUtils.getField(notification.getValue(), "title"));
     }
 
     @Test void missingQuoteIsRejected() {

@@ -359,11 +359,14 @@ public class BookingService {
         RentalHistory history = new RentalHistory();
         history.setRental(rental); history.setPreviousStatus(previous); history.setNewStatus(rental.getStatus());
         history.setActorId(actor); history.setReason(reason); history.setChangedAt(now); em.persist(history);
+        // Đơn 0đ chỉ báo một lần khi PENDING_PAYMENT -> BOOKED (FREE_BOOKING).
+        if (previous == null && rental.getTotalAmount().signum() == 0) return;
+        boolean booked = "BOOKED".equals(rental.getStatus());
         BookingNotification notification = new BookingNotification();
         notification.setAccountId(rental.getCustomer().getAccount().getAccountId());
-        notification.setTitle(previous == null ? "Đã tạo đơn chờ thanh toán" : "Đơn thuê đã hủy");
-        notification.setContent("Đơn #" + rental.getRentalId() + (previous == null
-            ? ": vui lòng thanh toán trước " + rental.getHoldExpiresAt().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss dd/MM/yyyy"))
+        notification.setTitle(booked ? "Đặt xe thành công" : previous == null ? "Đã tạo đơn chờ thanh toán" : "Đơn thuê đã hủy");
+        notification.setContent("Đơn #" + rental.getRentalId() + (booked ? ": đã xác nhận, không cần thanh toán."
+            : previous == null ? ": vui lòng thanh toán trước " + rental.getHoldExpiresAt().format(java.time.format.DateTimeFormatter.ofPattern("HH:mm:ss dd/MM/yyyy"))
             : ("PAYMENT_TIMEOUT".equals(reason) ? ": đã hết hạn thanh toán." : ": đã hủy. " + reason)));
         notification.setSentAt(now); em.persist(notification);
     }

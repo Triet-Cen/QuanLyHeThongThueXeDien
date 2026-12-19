@@ -402,7 +402,9 @@ public class StaffPickupService {
         Rental rental = pickup.rental();
         Vehicle vehicle = rental.getVehicle();
 
-        if (!payments.isRentalPaid(rental.getRentalId())) {
+        // Đơn 0đ (BR25) không có giao dịch VNPay.
+        boolean free = rental.getTotalAmount() != null && rental.getTotalAmount().signum() == 0;
+        if (!payments.isRentalPaid(rental.getRentalId()) && !free) {
             throw new IllegalArgumentException(
                     "Đơn chưa thanh toán tiền thuê thành công."
             );
