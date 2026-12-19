@@ -74,6 +74,27 @@ class BookingServiceTests {
         assertEquals("Available", vehicle.getVehicleStatus()); verify(em, times(2)).persist(any());
     }
 
+    @Test void fullDiscountOrderIsBookedImmediatelyAndConsumesCoupon() {
+        Coupon coupon = mock(Coupon.class);
+        when(coupon.getStatus()).thenReturn("ACTIVE"); when(coupon.getPercent()).thenReturn(BigDecimal.valueOf(100));
+        when(coupon.getStartsAt()).thenReturn(now.minusDays(1)); when(coupon.getEndsAt()).thenReturn(now.plusDays(9));
+        when(coupon.getRemainingQuantity()).thenReturn(5);
+        when(coupons.findForUpdate("FREE")).thenReturn(Optional.of(coupon));
+        form.setCouponCode("FREE");
+        BigDecimal rate = new BigDecimal("1200000");
+        BookingQuote free = new BookingQuote(form.copy(), "51A-000.01", "Xe X", null, null, "Trạm A",
+            RentalQuoteService.rentalDuration(form.getStartAt(), form.getEndAt()), rate, BigDecimal.valueOf(100),
+            RentalQuoteService.amounts(rate, 24, BigDecimal.valueOf(100)), null, false, now);
+
+        assertEquals(8, service.create("a", free));
+
+        var captor = org.mockito.ArgumentCaptor.forClass(Rental.class); verify(rentals, times(2)).saveAndFlush(captor.capture());
+        Rental r = captor.getValue();
+        assertEquals("BOOKED", r.getStatus()); assertEquals(0, r.getTotalAmount().signum());
+        verify(coupon).consumeReservedUse(); verify(vehicleStatuses).recalculateVehicleStatus(vehicle, null);
+        verify(em, times(2)).persist(any(RentalHistory.class));
+    }
+
     @Test void missingQuoteIsRejected() {
         assertThrows(IllegalArgumentException.class, () -> service.create("a", null));
         verify(rentals, never()).saveAndFlush(any());

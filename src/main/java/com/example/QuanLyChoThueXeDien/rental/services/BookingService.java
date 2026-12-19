@@ -68,8 +68,7 @@ public class BookingService {
         BookingQuote current = calculate(form, vehicle, null, accepted.licenseCheckAtStation(), true);
         if (!accepted.samePrice(current))
             throw new IllegalArgumentException("Giá hoặc mã giảm đã thay đổi. Vui lòng xem và xác nhận báo giá mới.");
-        if (current.amounts().totalAmount().signum() == 0)
-            throw new IllegalArgumentException("Đơn có tổng tiền 0 đồng cần chốt chính sách xác nhận; vui lòng đổi hoặc bỏ mã giảm.");
+        boolean free = current.amounts().totalAmount().signum() == 0;
         LocalDateTime now = clock.now();
         validateTime(form, now);
         if (!rentals.conflicting(vehicle.getVehicleId(), form.getStartAt(), form.getEndAt(), now).isEmpty())
@@ -86,6 +85,14 @@ public class BookingService {
         //Nơi để sửa số phút giữ đơn xe
         rentals.saveAndFlush(rental);
         record(rental, null, account.getAccountId(), "BOOKING_CREATED", now);
+        if (free) {
+            // Đơn 0đ (mã giảm 100%, BR25) không qua VNPay: xác nhận ngay, không tạo giao dịch.
+            if (rental.getCouponCode() != null) coupons.findForUpdate(rental.getCouponCode()).orElseThrow().consumeReservedUse();
+            rental.setStatus("BOOKED");
+            rentals.saveAndFlush(rental);
+            record(rental, "PENDING_PAYMENT", account.getAccountId(), "FREE_BOOKING", now);
+            vehicleStatuses.recalculateVehicleStatus(vehicle, null);
+        }
         em.flush();
         return rental.getRentalId();
     }
@@ -227,7 +234,7 @@ public class BookingService {
             WHERE g.MaDonThue=:id AND g.TrangThaiGD IN ('SUCCESS','THÀNH CÔNG')
             AND g.LoaiThanhToan IN ('RENTAL','TIỀN THUÊ') FOR UPDATE
             """).setParameter("id",id).getResultList();
-        if (!sources.isEmpty()) {
+        if (!sources.isEmpty() || rental.getTotalAmount().signum() == 0) {
             if (rental.getCouponCode()!=null) coupons.findForUpdate(rental.getCouponCode()).orElseThrow().restoreReservedUse();
         } else {
             reason += " – Cần đối soát nguồn thanh toán lịch sử";

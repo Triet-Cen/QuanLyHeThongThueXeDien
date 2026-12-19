@@ -71,7 +71,7 @@ public class StaffPickupService {
             String query,
             LocalDate pickupDate
     ) {
-        requireStaff(staffEmail);
+        LicenseVerifier staff = requireStaff(staffEmail);
 
         String keyword = query == null ? "" : query.strip();
         Integer searchedId = parseSearchId(keyword);
@@ -90,7 +90,7 @@ public class StaffPickupService {
         }
 
         List<Rental> results = rentals.searchPickup(
-                keyword, searchedId, fromAt, toAt
+                staff.getStation().getStationId(), keyword, searchedId, fromAt, toAt
         );
 
         Map<Integer, DrivingLicense> licenseByCustomer = licenses.findForCustomers(
@@ -106,11 +106,12 @@ public class StaffPickupService {
 
     @Transactional(readOnly = true)
     public PickupRentalDTO detail(String staffEmail, Integer rentalId) {
-        requireStaff(staffEmail);
+        LicenseVerifier staff = requireStaff(staffEmail);
 
         Rental rental = rentals.findPickupDetail(rentalId)
                 .orElseThrow(() ->
                         new IllegalArgumentException("Không tìm thấy đơn thuê."));
+        requireSameStation(staff, rental);
 
         DrivingLicense license = licenses.findForCustomers(Set.of(rental.getCustomer().getCustomerId()))
                 .stream().findFirst().orElse(null);
@@ -120,8 +121,9 @@ public class StaffPickupService {
     // Xác minh GPLX bản gốc tại trạm, không lưu ảnh. Đạt thì lần thuê sau không cần trình lại.
     @Transactional
     public void verifyLicense(String staffEmail, Integer rentalId, DrivingLicenseForm form) {
-        Account staff = requireStaff(staffEmail);
+        LicenseVerifier staff = requireStaff(staffEmail);
         LockedPickup pickup = lockPickup(rentalId);
+        requireSameStation(staff, pickup.rental());
         Rental rental = pickup.rental();
         requireWaitingForPickup(rental);
         if (BookingService.pickupLicenseError(pickup.license(), rental.getEndAt()) == null)
@@ -139,8 +141,9 @@ public class StaffPickupService {
         if (reasonText == null) throw new IllegalArgumentException("Vui lòng chọn lý do từ chối giao xe.");
         if (note != null && note.strip().length() > 500) throw new IllegalArgumentException("Ghi chú tối đa 500 ký tự.");
 
-        Account staff = requireStaff(staffEmail);
+        LicenseVerifier staff = requireStaff(staffEmail);
         LockedPickup pickup = lockPickup(rentalId);
+        requireSameStation(staff, pickup.rental());
         Rental rental = pickup.rental();
         LocalDateTime now = clock.now();
         requireWaitingForPickup(rental);
@@ -153,8 +156,8 @@ public class StaffPickupService {
         if (pickup.license() != null && !"NO_LICENSE".equals(reason)) {
             pickup.license().setVerificationStatus(DrivingLicense.REJECTED);
             pickup.license().setVerifiedAt(now);
-            pickup.license().setReviewedBy(staff);
-            pickup.license().setVerifiedBy(staffProfiles.findByAccount_Email(staffEmail).orElse(null));
+            pickup.license().setReviewedBy(staff.getAccount());
+            pickup.license().setVerifiedBy(staff);
         }
 
         String detail = note == null || note.isBlank() ? reasonText : reasonText + " – " + note.strip();
@@ -177,11 +180,10 @@ public class StaffPickupService {
 
     @Transactional
     public void confirm(String staffEmail, Integer rentalId, List<MultipartFile> images, HandoverForm form) {
-        Account staff = requireStaff(staffEmail);
+        LicenseVerifier staff = requireStaff(staffEmail);
         form.validate();
-        LicenseVerifier deliveringStaff = staffProfiles.findByAccount_Email(staffEmail)
-                .orElseThrow(() -> new IllegalArgumentException("Tài khoản chưa có hồ sơ nhân viên."));
         LockedPickup pickup = lockPickup(rentalId);
+        requireSameStation(staff, pickup.rental());
 
         Rental rental = pickup.rental();
         LocalDateTime now = clock.now();
@@ -199,7 +201,7 @@ public class StaffPickupService {
             }
         });
 
-        saveHandoverReport(rental, deliveringStaff, form, now);
+        saveHandoverReport(rental, staff, form, now);
         rental.setStatus("RENTED");
         rental.getVehicle().setVehicleStatus("Rented");
 
@@ -226,8 +228,9 @@ public class StaffPickupService {
 
     @Transactional
     public void markNoShow(String staffEmail, Integer rentalId) {
-        Account staff = requireStaff(staffEmail);
+        LicenseVerifier staff = requireStaff(staffEmail);
         LockedPickup pickup = lockPickup(rentalId);
+        requireSameStation(staff, pickup.rental());
 
         Rental rental = pickup.rental();
         LocalDateTime now = clock.now();
@@ -248,7 +251,7 @@ public class StaffPickupService {
     // BR47: xe không đạt lúc giao → ghi sự cố, mở phiếu bảo trì; đơn giữ BOOKED để Admin hủy do doanh nghiệp.
     @Transactional
     public void reportVehicleFailure(String staffEmail, Integer rentalId, String description, String severity) {
-        Account staff = requireStaff(staffEmail);
+        LicenseVerifier staff = requireStaff(staffEmail);
         String cleanDescription = description == null ? "" : description.strip();
         if (cleanDescription.isEmpty() || cleanDescription.length() > 4000) {
             throw new IllegalArgumentException("Vui lòng mô tả tình trạng xe không đạt, tối đa 4000 ký tự.");
@@ -256,22 +259,16 @@ public class StaffPickupService {
         if (!Set.of("LOW", "MEDIUM", "HIGH").contains(severity)) {
             throw new IllegalArgumentException("Vui lòng chọn mức độ sự cố.");
         }
-        LicenseVerifier reporter = staffProfiles.findByAccount_Email(staffEmail)
-                .orElseThrow(() -> new IllegalArgumentException("Tài khoản chưa có hồ sơ nhân viên."));
-
         LockedPickup pickup = lockPickup(rentalId);
+        requireSameStation(staff, pickup.rental());
         Rental rental = pickup.rental();
         Vehicle vehicle = rental.getVehicle();
         LocalDateTime now = clock.now();
 
         requireWaitingForPickup(rental);
-        if (reporter.getStation() == null || !Objects.equals(
-                reporter.getStation().getStationId(), rental.getPickupStation().getStationId())) {
-            throw new IllegalArgumentException("Đơn không thuộc trạm của bạn.");
-        }
 
         int incidentId = incidents.insertIncident(vehicle.getVehicleId(), rental.getRentalId(),
-                reporter.getStaffId(), now, cleanDescription, severity, null);
+                staff.getStaffId(), now, cleanDescription, severity, null);
         String reason = "Xe không đạt khi giao đơn #" + rental.getRentalId() + ": " + cleanDescription;
         if (maintenances.findOpenMaintenanceIdsForPickup(vehicle.getVehicleId()).isEmpty()) {
             maintenances.openMaintenance(vehicle.getVehicleId(), incidentId, reason, now);
@@ -279,10 +276,10 @@ public class StaffPickupService {
         vehicleStatuses.recalculateVehicleStatus(vehicle, null);
 
         saveHistory(rental, staff, "STAFF_PICKUP_FAILED – sự cố #" + incidentId, now);
-        maintenanceNotifications.notifyStationAndAdmins(vehicle, staff.getAccountId(),
+        maintenanceNotifications.notifyStationAndAdmins(vehicle, staff.getAccount().getAccountId(),
                 "Xe không đạt khi giao đơn #" + rental.getRentalId(),
                 "Xe " + MaintenanceNotificationService.describe(vehicle) + " vào bảo trì: " + reason
-                        + ". Người ghi nhận: Staff " + reporter.getFullName()
+                        + ". Người ghi nhận: Staff " + staff.getFullName()
                         + ". Admin xem xét hủy đơn do doanh nghiệp và hoàn 100% tiền thuê.",
                 now);
 
@@ -291,7 +288,7 @@ public class StaffPickupService {
 
     // ==================== KIỂM TRA QUYỀN ====================
 
-    private Account requireStaff(String email) {
+    private LicenseVerifier requireStaff(String email) {
         Account account = accounts.findByEmail(email)
                 .orElseThrow(() ->
                         new ResponseStatusException(HttpStatus.FORBIDDEN));
@@ -303,7 +300,21 @@ public class StaffPickupService {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN);
         }
 
-        return account;
+        LicenseVerifier staff = staffProfiles.findByAccount_Email(email)
+                .orElseThrow(() -> new IllegalArgumentException("Tài khoản chưa có hồ sơ nhân viên."));
+        if (staff.getStation() == null) {
+            throw new IllegalArgumentException("Tài khoản nhân viên chưa được phân công trạm.");
+        }
+        return staff;
+    }
+
+    // BR43: chỉ Staff thuộc trạm nhận của đơn được thao tác giao xe.
+    private void requireSameStation(LicenseVerifier staff, Rental rental) {
+        boolean sameStation = Objects.equals(
+                staff.getStation().getStationId(), rental.getPickupStation().getStationId());
+        if (!sameStation) {
+            throw new IllegalArgumentException("Đơn không thuộc trạm của bạn.");
+        }
     }
 
     // Từ khóa có thể là tên/email/điện thoại, không bắt buộc là mã đơn.
@@ -459,7 +470,7 @@ public class StaffPickupService {
 
     private void saveHistory(
             Rental rental,
-            Account staff,
+            LicenseVerifier staff,
             String reason,
             LocalDateTime now
     ) {
@@ -468,7 +479,7 @@ public class StaffPickupService {
         history.setRental(rental);
         history.setPreviousStatus("BOOKED");
         history.setNewStatus(rental.getStatus());
-        history.setActorId(staff.getAccountId());
+        history.setActorId(staff.getAccount().getAccountId());
         history.setChangedAt(now);
         history.setReason(reason);
 

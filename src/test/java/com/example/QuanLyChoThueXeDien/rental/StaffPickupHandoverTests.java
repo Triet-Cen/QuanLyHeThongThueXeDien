@@ -104,6 +104,8 @@ class StaffPickupHandoverTests {
         when(accounts.findByEmail("staff")).thenReturn(Optional.of(staff));
         when(staffProfiles.findByAccount_Email("staff")).thenReturn(Optional.of(staffProfile));
         when(staffProfile.getStaffId()).thenReturn(99);
+        when(staffProfile.getAccount()).thenReturn(staff);
+        when(staffProfile.getStation()).thenReturn(station);
         when(rentals.findById(123)).thenReturn(Optional.of(rental));
         when(vehicles.findForUpdate(3)).thenReturn(Optional.of(vehicle));
         when(licenses.findByCustomer_Account_Email("customer")).thenReturn(Optional.of(license));
@@ -139,6 +141,46 @@ class StaffPickupHandoverTests {
         verifyNoInteractions(incidents);
         verify(maintenances, never()).openMaintenance(any(), any(), any(), any());
         assertEquals("Booked", rental.getVehicle().getVehicleStatus());
+    }
+
+    // ==================== BR43: chỉ thao tác đơn thuộc trạm của Staff ====================
+
+    @Test void searchOnlyQueriesStaffStation() {
+        when(rentals.searchPickup(eq(1), any(), any(), any(), any())).thenReturn(List.of());
+        assertTrue(service.search("staff", "", null).isEmpty());
+        verify(rentals).searchPickup(1, "", null, null, null);
+    }
+
+    @Test void everyActionOnAnotherStationOrderIsRejectedWithoutSideEffects() {
+        var other = new Station();
+        other.setStationId(2);
+        when(staffProfile.getStation()).thenReturn(other);
+        when(rentals.findPickupDetail(123)).thenReturn(Optional.of(rental));
+        license.setVerificationStatus(DrivingLicense.UNVERIFIED);
+        rental.setStartAt(now.minusHours(3));
+
+        List<org.junit.jupiter.api.function.Executable> actions = List.of(
+                () -> service.detail("staff", 123),
+                this::confirm,
+                () -> service.markNoShow("staff", 123),
+                () -> service.verifyLicense("staff", 123, new DrivingLicenseForm()),
+                () -> service.rejectForLicense("staff", 123, "MISMATCH", null),
+                () -> service.reportVehicleFailure("staff", 123, "Phanh kêu", "HIGH"));
+        for (var action : actions) {
+            assertEquals("Đơn không thuộc trạm của bạn.", assertThrows(IllegalArgumentException.class, action).getMessage());
+        }
+        assertEquals("BOOKED", rental.getStatus());
+        assertEquals(DrivingLicense.UNVERIFIED, license.getVerificationStatus());
+        verify(em, never()).persist(any());
+        verifyNoInteractions(images, licenseService, incidents);
+    }
+
+    @Test void staffWithoutStationIsRejected() {
+        when(staffProfile.getStation()).thenReturn(null);
+        var error = assertThrows(IllegalArgumentException.class, () -> service.search("staff", "", null));
+        assertEquals("Tài khoản nhân viên chưa được phân công trạm.", error.getMessage());
+        assertThrows(IllegalArgumentException.class, () -> service.markNoShow("staff", 123));
+        verifyNoInteractions(rentals);
     }
 
     @Test void vehicleFailureNeedsDescriptionAndSeverity() {

@@ -3,7 +3,7 @@
       th:with="backUrl=@{/vehicles(stationId=${bookingForm.stationId},categoryId=${bookingForm.categoryId},modelId=${bookingForm.modelId},startAt=${bookingForm.startAt},endAt=${bookingForm.endAt})},
                hasCoupon=${!#strings.isEmpty(bookingForm.couponCode)},
                freeOrder=${quote != null and quote.amounts.totalAmount.signum() == 0},
-               canBook=${quote != null and quote.eligibilityError == null and quote.amounts.totalAmount.signum() > 0},
+               canBook=${quote != null and quote.eligibilityError == null},
                total=${quote == null ? '' : #numbers.formatDecimal(quote.amounts.totalAmount, 1, 'POINT', 0, 'COMMA') + 'đ'}">
 <head>
     <meta charset="UTF-8">
@@ -90,8 +90,8 @@
                 <div class="row"><span>Giảm giá</span><span th:text="|${quote.amounts.discountAmount.signum() > 0 ? '−' : ''}${#numbers.formatDecimal(quote.amounts.discountAmount, 1, 'POINT', 0, 'COMMA')}đ|"></span></div>
                 <div class="row total"><span>Tổng thanh toán</span><span th:text="${total}"></span></div>
             </div>
-            <p class="notice notice-error" role="alert" th:if="${freeOrder}">Đơn 0 đồng cần chốt chính sách xác nhận. Vui lòng đổi hoặc bỏ mã giảm.</p>
-            <p class="muted small">Giá được chốt khi bạn xác nhận. Sau đó lịch xe được giữ 15 phút để thanh toán qua VNPay.</p>
+            <p class="muted small" th:if="${freeOrder}">Đơn 0 đồng không cần thanh toán, được xác nhận Đã đặt ngay khi bạn đồng ý.</p>
+            <p class="muted small" th:unless="${freeOrder}">Giá được chốt khi bạn xác nhận. Sau đó lịch xe được giữ 15 phút để thanh toán qua VNPay.</p>
             <div class="xn-actions">
                 <form id="booking-form" th:if="${canBook}" th:action="@{/bookings}" method="post" data-booking-submit data-confirm="confirm-dialog">
                     <input type="hidden" name="quoteToken" th:value="${quoteToken}">
@@ -115,7 +115,7 @@
     <h2 id="confirm-title" th:text="|Xác nhận đặt ${quote.modelName}?|"></h2>
     <p class="muted" th:text="|${#temporals.format(bookingForm.startAt, 'HH:mm dd/MM/yyyy')} → ${#temporals.format(bookingForm.endAt, 'HH:mm dd/MM/yyyy')} · ${quote.stationName}|"></p>
     <p class="modal-total">Tổng thanh toán <strong th:text="${total}"></strong></p>
-    <p class="muted small">Sau khi đồng ý, lịch được giữ 15 phút, hết hạn chưa thanh toán thì đơn tự hủy.</p>
+    <p class="muted small" th:unless="${freeOrder}">Sau khi đồng ý, lịch được giữ 15 phút, hết hạn chưa thanh toán thì đơn tự hủy.</p>
     <div class="modal-actions">
         <button type="button" class="btn btn-outline" data-close>Xem lại</button>
         <button type="submit" class="btn btn-primary" form="booking-form" data-busy="Đang giữ lịch…" autofocus>Đồng ý và giữ lịch</button>

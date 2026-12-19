@@ -68,6 +68,7 @@ public interface RentalRepository extends JpaRepository<Rental, Integer> {
     @Query("""
         select r from Rental r
         where upper(r.status) = 'BOOKED'
+          and r.pickupStation.stationId = :stationId
           and (
               :keyword = ''
               or r.rentalId = :searchedId
@@ -80,6 +81,7 @@ public interface RentalRepository extends JpaRepository<Rental, Integer> {
         order by r.startAt asc, r.createdAt asc, r.rentalId asc
         """)
     List<Rental> searchPickup(
+            @Param("stationId") Integer stationId,
             @Param("keyword") String keyword,
             @Param("searchedId") Integer searchedId,
             @Param("fromAt") LocalDateTime fromAt,

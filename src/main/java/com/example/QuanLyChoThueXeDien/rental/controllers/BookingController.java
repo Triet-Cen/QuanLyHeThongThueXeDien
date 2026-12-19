@@ -74,7 +74,9 @@ public class BookingController {
             try {
                 Integer id = service.create(principal.getName(), accepted);
                 state.rememberCreated(quoteToken, id);
-                redirect.addFlashAttribute("successMessage", "Đơn đã được tạo. Lịch xe được giữ đến hạn thanh toán ghi trên đơn.");
+                redirect.addFlashAttribute("successMessage", accepted.amounts().totalAmount().signum() == 0
+                    ? "Đơn 0 đồng đã được xác nhận Đã đặt."
+                    : "Đơn đã được tạo. Lịch xe được giữ đến hạn thanh toán ghi trên đơn.");
                 return "redirect:/bookings/" + id;
             } catch (IllegalArgumentException e) {
                 model.addAttribute("errorMessage", e.getMessage());
